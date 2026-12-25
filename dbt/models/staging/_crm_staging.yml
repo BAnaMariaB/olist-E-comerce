@@ -1,0 +1,125 @@
+version: 2
+
+# SYNTHETIC: every model in this file is built on data invented by crm/generate.py.
+models:
+  - name: stg_crm_accounts
+    description: Synthetic. One row per seller account.
+    columns:
+      - name: account_id
+        data_tests: [unique, not_null]
+      - name: seller_id
+        data_tests:
+          - unique
+          - not_null
+          - relationships:
+              arguments: {to: ref('stg_sellers'), field: seller_id}
+      - name: tier
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments: {values: [bronze, silver, gold]}
+      - name: status
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments: {values: [active, inactive]}
+      - name: onboarding_date
+        data_tests: [not_null]
+
+  - name: stg_crm_contacts
+    description: Synthetic. One row per customer.
+    columns:
+      - name: contact_id
+        data_tests: [unique, not_null]
+      - name: customer_unique_id
+        data_tests: [unique, not_null]
+      - name: acquisition_channel
+        data_tests: [not_null]
+      - name: has_marketing_consent
+        description: 1 when the contact accepts marketing.
+        data_tests: [not_null]
+      - name: lifecycle_stage
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments: {values: [prospect, new, active, lapsed]}
+
+  - name: stg_crm_campaigns
+    description: Synthetic. One row per campaign. A campaign uses one channel.
+    columns:
+      - name: campaign_id
+        data_tests: [unique, not_null]
+      - name: channel
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments: {values: [email, SMS, paid social]}
+      - name: budget_brl
+        data_tests: [not_null]
+
+  - name: stg_crm_campaign_touches
+    description: Synthetic. One row per contact in each campaign.
+    columns:
+      - name: touch_id
+        data_tests: [unique, not_null]
+      - name: campaign_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments: {to: ref('stg_crm_campaigns'), field: campaign_id}
+      - name: contact_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments: {to: ref('stg_crm_contacts'), field: contact_id}
+      - name: is_converted
+        description: "1 when the same person really bought again after `sent_at` and before the end date. The purchase is real, the touch is not."
+        data_tests: [not_null]
+
+  - name: stg_crm_support_tickets
+    description: Synthetic. One row per support ticket. An order can have two.
+    columns:
+      - name: ticket_id
+        data_tests: [unique, not_null]
+      - name: order_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments: {to: ref('stg_orders'), field: order_id}
+      - name: contact_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments: {to: ref('stg_crm_contacts'), field: contact_id}
+      - name: category
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments: {values: [delivery, product, payment]}
+      - name: opened_at
+        data_tests: [not_null]
+      - name: sla_hours
+        data_tests: [not_null]
+      - name: resolution_status
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments: {values: [open, resolved, unresolved]}
+
+  - name: stg_crm_opportunities
+    description: Synthetic. One row per deal with a seller, such as a paid listing plan.
+    columns:
+      - name: opportunity_id
+        data_tests: [unique, not_null]
+      - name: account_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments: {to: ref('stg_crm_accounts'), field: account_id}
+      - name: stage
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments: {values: [prospect, proposal, won, lost]}
+      - name: amount_brl
+        data_tests: [not_null]

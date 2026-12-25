@@ -1,0 +1,67 @@
+createOrReplace
+
+	ref table fct_orders
+
+		/// Price plus freight of orders whose status counts as revenue.
+		measure 'Revenue (GMV)' = SUM(fct_orders[revenue])
+			formatString: \R$ #,0
+
+		/// Orders with a status that counts as revenue.
+		measure 'Orders' = SUM(fct_orders[is_revenue_status])
+			formatString: #,0
+
+		/// Revenue divided by orders.
+		measure 'Average order value' = DIVIDE([Revenue (GMV)], [Orders])
+			formatString: \R$ #,0.00
+
+		/// Mean of the latest review of each order, from 1 to 5.
+		measure 'Average review score' = AVERAGE(fct_orders[review_score])
+			formatString: 0.00
+
+		/// Orders that arrived after the promised day, divided by delivered orders with both dates.
+		measure 'Late-delivery rate' = DIVIDE(SUM(fct_orders[is_late]), SUM(fct_orders[is_delivered_with_dates]))
+			formatString: 0.00%
+
+		/// Orders canceled or unavailable, divided by all orders.
+		measure 'Cancellation rate' = DIVIDE(SUM(fct_orders[is_canceled]), COUNTROWS(fct_orders))
+			formatString: 0.00%
+
+	ref table fct_seller_orders
+
+		/// Revenue of orders that arrived late or were scored 1 or 2.
+		measure 'Revenue at risk' = SUM(fct_seller_orders[revenue_at_risk])
+			formatString: \R$ #,0
+
+	ref table dim_customer
+
+		/// Customers with two or more orders, divided by customers with at least one. Whole period.
+		measure 'Repeat-purchase rate' = DIVIDE(SUM(dim_customer[is_repeat]), SUM(dim_customer[has_purchased]))
+			formatString: 0.00%
+
+		/// Everyone who placed an order. Whole period.
+		measure 'Customers' = COUNTROWS(dim_customer)
+			formatString: #,0
+
+		/// The same revenue, added up by customer. Whole period.
+		measure 'Customer revenue' = SUM(dim_customer[revenue])
+			formatString: \R$ #,0
+
+	relationship orders_date
+		fromColumn: fct_orders.purchase_date
+		toColumn: dim_date.date_day
+
+	relationship orders_state
+		fromColumn: fct_orders.delivery_state
+		toColumn: dim_state.state
+
+	relationship seller_orders_date
+		fromColumn: fct_seller_orders.purchase_date
+		toColumn: dim_date.date_day
+
+	relationship seller_orders_state
+		fromColumn: fct_seller_orders.delivery_state
+		toColumn: dim_state.state
+
+	relationship customers_state
+		fromColumn: dim_customer.state
+		toColumn: dim_state.state

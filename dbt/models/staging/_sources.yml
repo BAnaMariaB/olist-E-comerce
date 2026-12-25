@@ -1,0 +1,28 @@
+version: 2
+
+sources:
+  - name: raw
+    description: The nine Olist files as loaded by `ingestion/load_raw.py`. Every column is text.
+    tables:
+      - name: orders
+      - name: order_items
+      - name: order_payments
+      - name: order_reviews
+      - name: customers
+      - name: sellers
+      - name: products
+      - name: category_translation
+      - name: geolocation
+
+  - name: crm
+    schema: raw
+    description: SYNTHETIC. Six CRM files invented by `crm/generate.py` on top of real Olist keys. Every column is text.
+    config:
+      tags: [synthetic]
+    tables:
+      - name: crm_accounts
+      - name: crm_contacts
+      - name: crm_campaigns
+      - name: crm_campaign_touches
+      - name: crm_support_tickets
+      - name: crm_opportunities

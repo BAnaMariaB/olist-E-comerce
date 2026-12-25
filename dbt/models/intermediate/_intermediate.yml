@@ -1,0 +1,108 @@
+version: 2
+
+models:
+  - name: int_orders
+    description: One row per order with its customer, delivery location and 0/1 KPI flags. The flag rules are written only here.
+    columns:
+      - name: order_id
+        data_tests: [unique, not_null]
+
+  - name: int_order_item_totals
+    description: Items summed to one row per order.
+    columns:
+      - name: order_id
+        data_tests: [unique, not_null]
+
+  - name: int_order_payment_totals
+    description: Payments summed to one row per order, so that joining them cannot double revenue.
+    columns:
+      - name: order_id
+        data_tests: [unique, not_null]
+
+  - name: int_order_latest_review
+    description: The latest review of each order that has one.
+    columns:
+      - name: order_id
+        data_tests: [unique, not_null]
+
+  - name: int_customer_purchases
+    description: Purchase history and RFM segment, one row per person with at least one purchase that counts as revenue.
+    columns:
+      - name: customer_unique_id
+        data_tests: [unique, not_null]
+
+  - name: int_zip_places
+    description: City and state per zip prefix, covering every prefix used by a customer, a seller or the geolocation file.
+    columns:
+      - name: zip_code_prefix
+        data_tests: [unique, not_null]
+
+  - name: int_zip_coordinates
+    description: Average position per zip prefix, ignoring points outside Brazil.
+    columns:
+      - name: zip_code_prefix
+        data_tests: [unique, not_null]
+
+  - name: int_crm_contact_service
+    description: Synthetic. One row per contact, with open tickets and low reviews. The reviews are real.
+    columns:
+      - name: contact_id
+        data_tests: [unique, not_null]
+      - name: customer_unique_id
+        data_tests: [unique, not_null]
+      - name: has_low_review
+        description: 1 when the latest review of any of their orders is 1 or 2.
+        data_tests: [not_null]
+      - name: open_ticket_count
+        data_tests: [not_null]
+
+unit_tests:
+  - name: order_flags_follow_status_and_dates
+    description: Covers every status, missing dates, a delivery during the promised day, one just after it, and carrier dates in the wrong order.
+    model: int_orders
+    given:
+      - input: ref('stg_customers')
+        rows:
+          - {customer_id: c, customer_unique_id: u}
+      - input: ref('stg_orders')
+        rows:
+          - {order_id: on_time, customer_id: c, order_status: delivered, purchased_at: 2018-01-01 10:00, handed_to_carrier_at: 2018-01-03 10:00, delivered_at: 2018-01-09 10:00, estimated_delivery_at: 2018-01-10}
+          - {order_id: on_the_promised_day, customer_id: c, order_status: delivered, purchased_at: 2018-01-01 10:00, handed_to_carrier_at: 2018-01-03 10:00, delivered_at: 2018-01-10 23:59, estimated_delivery_at: 2018-01-10}
+          - {order_id: late, customer_id: c, order_status: delivered, purchased_at: 2018-01-01 10:00, handed_to_carrier_at: 2018-01-03 10:00, delivered_at: 2018-01-11 00:00, estimated_delivery_at: 2018-01-10}
+          - {order_id: no_delivery_date, customer_id: c, order_status: delivered, purchased_at: 2018-01-01 10:00, handed_to_carrier_at: 2018-01-03 10:00, delivered_at: null, estimated_delivery_at: 2018-01-10}
+          - {order_id: carrier_before_purchase, customer_id: c, order_status: delivered, purchased_at: 2018-01-04 10:00, handed_to_carrier_at: 2018-01-03 10:00, delivered_at: 2018-01-09 10:00, estimated_delivery_at: 2018-01-10}
+          - {order_id: canceled_but_dated, customer_id: c, order_status: canceled, purchased_at: 2018-01-01 10:00, handed_to_carrier_at: 2018-01-03 10:00, delivered_at: 2018-01-12 10:00, estimated_delivery_at: 2018-01-10}
+          - {order_id: unavailable, customer_id: c, order_status: unavailable, purchased_at: 2018-01-01 10:00, handed_to_carrier_at: null, delivered_at: null, estimated_delivery_at: 2018-01-10}
+          - {order_id: created, customer_id: c, order_status: created, purchased_at: 2018-01-01 10:00, handed_to_carrier_at: null, delivered_at: null, estimated_delivery_at: 2018-01-10}
+          - {order_id: approved, customer_id: c, order_status: approved, purchased_at: 2018-01-01 10:00, handed_to_carrier_at: null, delivered_at: null, estimated_delivery_at: 2018-01-10}
+          - {order_id: processing, customer_id: c, order_status: processing, purchased_at: 2018-01-01 10:00, handed_to_carrier_at: null, delivered_at: null, estimated_delivery_at: 2018-01-10}
+          - {order_id: invoiced, customer_id: c, order_status: invoiced, purchased_at: 2018-01-01 10:00, handed_to_carrier_at: null, delivered_at: null, estimated_delivery_at: 2018-01-10}
+          - {order_id: shipped, customer_id: c, order_status: shipped, purchased_at: 2018-01-01 10:00, handed_to_carrier_at: 2018-01-03 10:00, delivered_at: null, estimated_delivery_at: 2018-01-10}
+    expect:
+      rows:
+        - {order_id: on_time, is_revenue_status: 1, is_canceled: 0, is_delivered_with_dates: 1, is_late: 0, has_delivery_legs: 1}
+        - {order_id: on_the_promised_day, is_revenue_status: 1, is_canceled: 0, is_delivered_with_dates: 1, is_late: 0, has_delivery_legs: 1}
+        - {order_id: late, is_revenue_status: 1, is_canceled: 0, is_delivered_with_dates: 1, is_late: 1, has_delivery_legs: 1}
+        - {order_id: no_delivery_date, is_revenue_status: 1, is_canceled: 0, is_delivered_with_dates: 0, is_late: 0, has_delivery_legs: 0}
+        - {order_id: carrier_before_purchase, is_revenue_status: 1, is_canceled: 0, is_delivered_with_dates: 1, is_late: 0, has_delivery_legs: 0}
+        - {order_id: canceled_but_dated, is_revenue_status: 0, is_canceled: 1, is_delivered_with_dates: 0, is_late: 0, has_delivery_legs: 0}
+        - {order_id: unavailable, is_revenue_status: 0, is_canceled: 1, is_delivered_with_dates: 0, is_late: 0, has_delivery_legs: 0}
+        - {order_id: created, is_revenue_status: 0, is_canceled: 0, is_delivered_with_dates: 0, is_late: 0, has_delivery_legs: 0}
+        - {order_id: approved, is_revenue_status: 1, is_canceled: 0, is_delivered_with_dates: 0, is_late: 0, has_delivery_legs: 0}
+        - {order_id: processing, is_revenue_status: 1, is_canceled: 0, is_delivered_with_dates: 0, is_late: 0, has_delivery_legs: 0}
+        - {order_id: invoiced, is_revenue_status: 1, is_canceled: 0, is_delivered_with_dates: 0, is_late: 0, has_delivery_legs: 0}
+        - {order_id: shipped, is_revenue_status: 1, is_canceled: 0, is_delivered_with_dates: 0, is_late: 0, has_delivery_legs: 0}
+
+  - name: latest_review_wins_and_ties_go_to_the_later_answer
+    model: int_order_latest_review
+    given:
+      - input: ref('stg_order_reviews')
+        rows:
+          - {order_id: newer, review_id: r1, review_score: 5, review_created_at: 2018-01-01, review_answered_at: 2018-01-09}
+          - {order_id: newer, review_id: r2, review_score: 1, review_created_at: 2018-01-05, review_answered_at: 2018-01-06}
+          - {order_id: tied, review_id: r3, review_score: 4, review_created_at: 2018-01-05, review_answered_at: 2018-01-07}
+          - {order_id: tied, review_id: r4, review_score: 2, review_created_at: 2018-01-05, review_answered_at: 2018-01-06}
+    expect:
+      rows:
+        - {order_id: newer, review_score: 1}
+        - {order_id: tied, review_score: 4}

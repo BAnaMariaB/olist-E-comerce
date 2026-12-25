@@ -1,0 +1,243 @@
+version: 2
+
+# SYNTHETIC: every model in this file is built on data invented by crm/generate.py.
+models:
+  - name: dim_account
+    description: Synthetic. One row per seller account, with its current tier and owner (Type 1).
+    columns:
+      - name: account_id
+        description: Primary key.
+        data_tests: [unique, not_null]
+      - name: seller_id
+        description: Joins to `dim_seller`.
+        data_tests:
+          - unique
+          - not_null
+          - relationships:
+              arguments: {to: ref('dim_seller'), field: seller_id}
+      - name: tier
+        description: "From the seller's revenue over the last 90 days: gold from BRL 5,000, silver from BRL 1,000, bronze below."
+        data_tests: [not_null]
+      - name: is_active
+        description: 1 when the seller sold something in the last 180 days of the data.
+        data_tests: [not_null]
+      - name: updated_at
+        description: End of the data. The advanced tier will make it change over time.
+
+  - name: dim_campaign
+    description: Synthetic. One row per campaign.
+    columns:
+      - name: campaign_id
+        description: Primary key.
+        data_tests: [unique, not_null]
+      - name: channel
+        description: email, SMS or paid social.
+        data_tests: [not_null]
+      - name: budget_brl
+        description: Belongs to the campaign. Never sum it after a join to touches.
+        data_tests: [not_null]
+
+  - name: fct_campaign_touches
+    description: Synthetic. One row per contact in each campaign.
+    columns:
+      - name: touch_id
+        description: Primary key.
+        data_tests: [unique, not_null]
+      - name: campaign_id
+        description: Joins to `dim_campaign`.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments: {to: ref('dim_campaign'), field: campaign_id}
+      - name: customer_unique_id
+        description: Joins to `dim_customer`.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments: {to: ref('dim_customer'), field: customer_unique_id}
+      - name: sent_date
+        description: Joins to `dim_date`.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments: {to: ref('dim_date'), field: date_day}
+      - name: is_opened
+        description: "KPI: Open rate = sum of this column / number of rows."
+        data_tests: [not_null]
+      - name: is_clicked
+        description: "KPI: Click rate = sum of this column / number of rows."
+        data_tests: [not_null]
+      - name: is_converted
+        description: "1 when the person bought again after the touch and before the campaign's end date. KPI: Conversion rate = sum of this column / number of rows."
+        data_tests: [not_null]
+
+  - name: campaign_scorecard
+    description: Synthetic. One row per campaign, with results and budget side by side.
+    columns:
+      - name: campaign_id
+        description: Primary key.
+        data_tests:
+          - unique
+          - not_null
+          - relationships:
+              arguments: {to: ref('dim_campaign'), field: campaign_id}
+      - name: conversions
+        description: Touches followed by a purchase before the end date.
+        data_tests: [not_null]
+      - name: budget_thousand_brl
+        description: "KPI: Conversions per BRL 1,000 = sum of `conversions` / sum of this column."
+        data_tests: [not_null]
+
+  - name: fct_support_tickets
+    description: Synthetic. One row per support ticket.
+    columns:
+      - name: ticket_id
+        description: Primary key.
+        data_tests: [unique, not_null]
+      - name: order_id
+        description: Joins to `fct_orders`.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments: {to: ref('fct_orders'), field: order_id}
+      - name: customer_unique_id
+        description: Joins to `dim_customer`.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments: {to: ref('dim_customer'), field: customer_unique_id}
+      - name: opened_date
+        description: Joins to `dim_date`.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments: {to: ref('dim_date'), field: date_day}
+      - name: delivery_state
+        description: State of the delivery address of the order.
+        data_tests: [not_null]
+      - name: is_closed
+        description: 1 when the ticket is closed. Denominator of the SLA breach rate.
+        data_tests: [not_null]
+      - name: is_sla_breached
+        description: "1 when closing took longer than `sla_hours`. KPI: SLA breach rate = sum of this column / sum of `is_closed`."
+        data_tests: [not_null]
+      - name: is_open_past_deadline
+        description: 1 when the ticket is still open and its deadline has passed. Not part of the breach rate, which needs a closing date.
+        data_tests: [not_null]
+      - name: sla_outcome
+        description: The same flags as text, for charts.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments: {values: [closed in time, closed late, still open]}
+      - name: is_followed_180_days
+        description: 1 when the ticket is closed and the data covers the 180 days after its deadline. Denominator of the return rate.
+        data_tests: [not_null]
+      - name: has_bought_again
+        description: "1 when the customer bought again within 180 days after the deadline. KPI: Return rate = sum of this column / sum of `is_followed_180_days`."
+        data_tests: [not_null]
+
+  - name: fct_opportunities
+    description: Synthetic. One row per deal with a seller.
+    columns:
+      - name: opportunity_id
+        description: Primary key.
+        data_tests: [unique, not_null]
+      - name: account_id
+        description: Joins to `dim_account`.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments: {to: ref('dim_account'), field: account_id}
+      - name: created_date
+        description: Joins to `dim_date`.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments: {to: ref('dim_date'), field: date_day}
+      - name: tier
+        description: Current tier of the seller, not the tier when the deal was made.
+        data_tests: [not_null]
+      - name: has_proposal
+        description: "1 when the deal reached the proposal stage. KPI: Proposal rate = sum of this column / number of rows."
+        data_tests: [not_null]
+      - name: is_decided
+        description: 1 when the deal is won or lost. Denominator of the win rate.
+        data_tests: [not_null]
+      - name: is_won
+        description: "KPI: Win rate = sum of this column / sum of `is_decided`."
+        data_tests: [not_null]
+      - name: won_amount_brl
+        description: "KPI: Average deal size = sum of this column / sum of `is_won`."
+        data_tests: [not_null]
+      - name: open_amount_brl
+        description: Amount of deals not decided yet, 0 otherwise.
+        data_tests: [not_null]
+
+unit_tests:
+  - name: sla_breach_and_return_window
+    description: >
+      Closing exactly at the limit is in time. An open ticket is never a breach. Only a counted purchase within
+      180 days after the deadline is a return, and a ticket too close to the end of the data is not followed.
+    model: fct_support_tickets
+    given:
+      - input: ref('int_orders')
+        rows:
+          - {order_id: o1, customer_unique_id: returns, purchased_at: 2018-01-01, is_revenue_status: 1}
+          - {order_id: o2, customer_unique_id: returns, purchased_at: 2018-03-01, is_revenue_status: 1}
+          - {order_id: o3, customer_unique_id: cancels, purchased_at: 2018-01-01, is_revenue_status: 1}
+          - {order_id: o4, customer_unique_id: cancels, purchased_at: 2018-03-01, is_revenue_status: 0}
+          - {order_id: o5, customer_unique_id: too_late, purchased_at: 2018-01-01, is_revenue_status: 1}
+          - {order_id: o6, customer_unique_id: too_late, purchased_at: 2018-08-31, is_revenue_status: 1}
+          - {order_id: o7, customer_unique_id: early, purchased_at: 2018-01-01, is_revenue_status: 1}
+          - {order_id: o8, customer_unique_id: early, purchased_at: 2018-01-03, is_revenue_status: 1}
+      - input: ref('stg_crm_support_tickets')
+        rows:
+          - {ticket_id: at_limit, order_id: o1, opened_at: 2018-01-05 10:00:00, closed_at: 2018-01-06 10:00:00, sla_hours: 24}
+          - {ticket_id: over, order_id: o3, opened_at: 2018-01-05 10:00:00, closed_at: 2018-01-06 10:00:01, sla_hours: 24}
+          - {ticket_id: after_window, order_id: o5, opened_at: 2018-01-05 10:00:00, closed_at: 2018-01-05 11:00:00, sla_hours: 24}
+          - {ticket_id: before_deadline, order_id: o7, opened_at: 2018-01-02 10:00:00, closed_at: 2018-01-02 11:00:00, sla_hours: 48}
+          - {ticket_id: open_long, order_id: o1, opened_at: 2018-01-05 10:00:00, closed_at: null, sla_hours: 24}
+          - {ticket_id: open_new, order_id: o6, opened_at: 2018-08-30 10:00:00, closed_at: null, sla_hours: 24}
+          - {ticket_id: recent, order_id: o6, opened_at: 2018-08-01 10:00:00, closed_at: 2018-08-01 11:00:00, sla_hours: 24}
+    expect:
+      rows:
+        - {ticket_id: at_limit, is_closed: 1, is_sla_breached: 0, is_open_past_deadline: 0, is_followed_180_days: 1, has_bought_again: 1}
+        - {ticket_id: over, is_closed: 1, is_sla_breached: 1, is_open_past_deadline: 0, is_followed_180_days: 1, has_bought_again: 0}
+        - {ticket_id: after_window, is_closed: 1, is_sla_breached: 0, is_open_past_deadline: 0, is_followed_180_days: 1, has_bought_again: 0}
+        - {ticket_id: before_deadline, is_closed: 1, is_sla_breached: 0, is_open_past_deadline: 0, is_followed_180_days: 1, has_bought_again: 0}
+        - {ticket_id: open_long, is_closed: 0, is_sla_breached: 0, is_open_past_deadline: 1, is_followed_180_days: 0, has_bought_again: 0}
+        - {ticket_id: open_new, is_closed: 0, is_sla_breached: 0, is_open_past_deadline: 0, is_followed_180_days: 0, has_bought_again: 0}
+        - {ticket_id: recent, is_closed: 1, is_sla_breached: 0, is_open_past_deadline: 0, is_followed_180_days: 0, has_bought_again: 0}
+
+  - name: at_risk_customers_are_away_and_unhappy
+    description: 180 days without a purchase and a reason to be unhappy. A person who never bought is not a customer at risk.
+    model: dim_customer
+    given:
+      - input: ref('int_orders')
+        rows:
+          - {customer_unique_id: low_review, order_id: o1}
+          - {customer_unique_id: open_ticket, order_id: o2}
+          - {customer_unique_id: content, order_id: o3}
+          - {customer_unique_id: recent, order_id: o4}
+          - {customer_unique_id: never_bought, order_id: o5}
+      - input: ref('int_customer_purchases')
+        rows:
+          - {customer_unique_id: low_review, recency_days: 180}
+          - {customer_unique_id: open_ticket, recency_days: 300}
+          - {customer_unique_id: content, recency_days: 300}
+          - {customer_unique_id: recent, recency_days: 179}
+      - input: ref('int_crm_contact_service')
+        rows:
+          - {customer_unique_id: low_review, has_low_review: 1, open_ticket_count: 0}
+          - {customer_unique_id: open_ticket, has_low_review: 0, open_ticket_count: 1}
+          - {customer_unique_id: content, has_low_review: 0, open_ticket_count: 0}
+          - {customer_unique_id: recent, has_low_review: 1, open_ticket_count: 1}
+          - {customer_unique_id: never_bought, has_low_review: 1, open_ticket_count: 1}
+    expect:
+      rows:
+        - {customer_unique_id: low_review, is_at_risk_customer: 1}
+        - {customer_unique_id: open_ticket, is_at_risk_customer: 1}
+        - {customer_unique_id: content, is_at_risk_customer: 0}
+        - {customer_unique_id: recent, is_at_risk_customer: 0}
+        - {customer_unique_id: never_bought, is_at_risk_customer: 0}

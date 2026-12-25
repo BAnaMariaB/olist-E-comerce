@@ -1,0 +1,28 @@
+name: olist
+version: "1.0.0"
+profile: olist
+require-dbt-version: [">=1.12.0", "<2.0.0"]
+
+flags:
+  send_anonymous_usage_stats: false
+  require_generic_test_arguments_property: true
+
+models:
+  olist:
+    staging:
+      +schema: staging
+      +materialized: view
+    intermediate:
+      +schema: intermediate
+      +materialized: view
+    marts:
+      +schema: marts
+      +materialized: table
+      # Copies the descriptions into Postgres, where BI tools can read them.
+      +persist_docs:
+        relation: true
+        columns: true
+
+seeds:
+  olist:
+    +schema: staging

@@ -1,0 +1,21 @@
+[project]
+name = "olist-bi-crm"
+version = "0.1.0"
+description = "BI and CRM project on the Olist marketplace dataset"
+requires-python = ">=3.13,<3.14"
+dependencies = [
+    "dbt-core==1.12.*",
+    "dbt-postgres==1.11.*",
+    "psycopg[binary]==3.3.*",
+]
+
+[dependency-groups]
+dev = ["pytest==9.*"]
+
+# Scripts run from the repository; there is nothing to install as a package.
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

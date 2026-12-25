@@ -1,0 +1,47 @@
+name: olist-bi-crm
+
+services:
+  postgres:
+    image: postgres:17
+    # Docker's default of 64 MB is too small for parallel queries on the full data.
+    shm_size: 256mb
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-olist}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-olist}
+      POSTGRES_DB: ${POSTGRES_DB:-olist}
+    ports:
+      # Bound to this computer only. Nothing outside it can connect.
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  metabase:
+    image: metabase/metabase:v0.66.3.3
+    environment:
+      # Metabase keeps its own data in a file on the volume below. That is enough here,
+      # because metabase/provision.py can rebuild the dashboards at any time.
+      MB_DB_FILE: /metabase-data/metabase.db
+      MB_ANON_TRACKING_ENABLED: "false"
+      MB_CHECK_FOR_UPDATES: "false"
+      MB_LOAD_SAMPLE_CONTENT: "false"
+    ports:
+      - "127.0.0.1:${METABASE_PORT:-3000}:3000"
+    volumes:
+      - metabase_data:/metabase-data
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-fs", "http://localhost:3000/api/health"]
+      interval: 5s
+      timeout: 5s
+      retries: 60
+
+volumes:
+  postgres_data:
+  metabase_data:

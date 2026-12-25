@@ -1,0 +1,6 @@
+"review_id","order_id","review_score","review_comment_title","review_comment_message","review_creation_date","review_answer_timestamp"
+r1,o1,5,,"Ótimo, chegou antes.
+
+Recomendo ""muito"".",2017-01-13 00:00:00,2017-01-14 10:00:00
+r2,o2,2,Atraso,,2017-02-16 00:00:00,2017-02-17 10:00:00
+r3,o2,1,,"Ainda não chegou",2017-02-20 00:00:00,2017-02-21 10:00:00

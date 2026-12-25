@@ -1,0 +1,116 @@
+version: 2
+
+models:
+  - name: stg_orders
+    description: One row per order, with dates cast from text.
+    columns:
+      - name: order_id
+        data_tests: [unique, not_null]
+      - name: customer_id
+        description: Changes with every order. Use `customer_unique_id` to follow a person.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments: {to: ref('stg_customers'), field: customer_id}
+      - name: order_status
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [delivered, shipped, invoiced, processing, approved, created, canceled, unavailable]
+      - name: purchased_at
+        data_tests: [not_null]
+      - name: estimated_delivery_at
+        description: The date promised to the customer. The source always gives midnight.
+        data_tests: [not_null]
+
+  - name: stg_order_items
+    description: One row per item in an order.
+    columns:
+      - name: order_item_key
+        description: "`order_id` and the item number, joined with a dash."
+        data_tests: [unique, not_null]
+      - name: order_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments: {to: ref('stg_orders'), field: order_id}
+      - name: price
+        data_tests: [not_null]
+      - name: freight_value
+        data_tests: [not_null]
+
+  - name: stg_order_payments
+    description: One row per payment. An order can have several.
+    columns:
+      - name: order_payment_key
+        data_tests: [unique, not_null]
+      - name: order_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments: {to: ref('stg_orders'), field: order_id}
+      - name: payment_type
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [credit_card, boleto, voucher, debit_card, not_defined]
+      - name: payment_value
+        data_tests: [not_null]
+
+  - name: stg_order_reviews
+    description: One row per review and order. The source attaches some reviews to several orders.
+    columns:
+      - name: order_review_key
+        data_tests: [unique, not_null]
+      - name: order_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments: {to: ref('stg_orders'), field: order_id}
+      - name: review_score
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments: {values: [1, 2, 3, 4, 5], quote: false}
+
+  - name: stg_customers
+    description: One row per `customer_id`, which means one row per order.
+    columns:
+      - name: customer_id
+        data_tests: [unique, not_null]
+      - name: customer_unique_id
+        description: Identifies the person across orders.
+        data_tests: [not_null]
+      - name: zip_code_prefix
+        data_tests: [not_null]
+
+  - name: stg_sellers
+    description: One row per seller.
+    columns:
+      - name: seller_id
+        data_tests: [unique, not_null]
+      - name: zip_code_prefix
+        data_tests: [not_null]
+
+  - name: stg_products
+    description: One row per product. Products without a category are labelled `unknown`.
+    columns:
+      - name: product_id
+        data_tests: [unique, not_null]
+      - name: category_portuguese
+        data_tests: [not_null]
+
+  - name: stg_category_translation
+    description: One row per category, including the two that the source leaves untranslated (from a seed).
+    columns:
+      - name: category_portuguese
+        data_tests: [unique, not_null]
+      - name: category_english
+        data_tests: [not_null]
+
+  - name: stg_geolocation
+    description: Many points per zip prefix. Always aggregate before joining.
+    columns:
+      - name: zip_code_prefix
+        data_tests: [not_null]

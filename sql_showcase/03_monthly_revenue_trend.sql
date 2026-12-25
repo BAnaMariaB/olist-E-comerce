@@ -17,7 +17,7 @@ monthly as (
     from months
     left join marts.fct_orders as orders
         on orders.purchase_date >= months.month_start
-        and orders.purchase_date < months.month_start + interval '1 month'
+            and orders.purchase_date < months.month_start + interval '1 month'
     group by months.month_start, months.year
 )
 
@@ -28,8 +28,9 @@ select
     round(100 * (revenue / lag(revenue, 12) over by_month - 1), 1) as percent_vs_last_year,
     round(sum(revenue) over (partition by year order by month_start)) as revenue_year_to_date,
     -- Empty until three months exist: an average of one or two would look like a full one.
-    case when row_number() over by_month >= 3 then
-        round(avg(revenue) over (order by month_start rows between 2 preceding and current row))
+    case
+        when row_number() over by_month >= 3
+            then round(avg(revenue) over (order by month_start rows between 2 preceding and current row))
     end as three_month_average
 from monthly
 window by_month as (order by month_start)

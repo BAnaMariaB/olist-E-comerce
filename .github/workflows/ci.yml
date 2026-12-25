@@ -1,0 +1,71 @@
+name: CI
+
+# Every pull request, and main after each merge.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+# A throwaway database that exists only during the run. Nothing here is secret.
+env:
+  PGHOST: 127.0.0.1
+  PGPORT: 5432
+  PGUSER: olist
+  PGPASSWORD: olist
+  PGDATABASE: olist_ci
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: olist
+          POSTGRES_PASSWORD: olist
+          POSTGRES_DB: olist_ci
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U olist -d olist_ci" --health-interval 3s --health-timeout 3s --health-retries 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+      - name: Install the packages in uv.lock
+        run: uv sync --locked
+      - name: Load the made-up dataset
+        run: make fixture
+      - name: Python tests
+        run: uv run pytest -q
+      - name: SQL style
+        run: make lint
+      - name: Build and test the models
+        run: cd dbt && uv run dbt build
+
+  prove-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: olist
+          POSTGRES_PASSWORD: olist
+          POSTGRES_DB: olist_ci
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U olist -d olist_ci" --health-interval 3s --health-timeout 3s --health-retries 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+      - name: Install the packages in uv.lock
+        run: uv sync --locked
+      - name: Load the made-up dataset
+        run: make fixture
+      - name: Break the project on purpose, and check that the tests notice
+        run: uv run python -m tests.prove_dbt_tests

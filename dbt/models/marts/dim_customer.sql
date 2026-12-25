@@ -7,7 +7,7 @@ with latest_location as (
         delivery_city as city,
         delivery_state as state
     from {{ ref('int_orders') }}
-    order by customer_unique_id, purchased_at desc, order_id
+    order by customer_unique_id asc, purchased_at desc, order_id asc
 )
 
 select

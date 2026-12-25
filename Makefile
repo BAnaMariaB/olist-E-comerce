@@ -1,4 +1,4 @@
-.PHONY: setup up download load crm model build dashboards check-dashboards check test docs psql down reset
+.PHONY: setup up download load crm model build dashboards check-dashboards check test fixture lint prove ci docs psql down reset
 
 # Optional settings from .env, with the same defaults as docker-compose.yml.
 -include .env
@@ -37,7 +37,7 @@ dashboards: ## Start Metabase and build the five dashboards at http://localhost:
 	docker compose up -d --wait
 	uv run python -m metabase.provision
 
-check-dashboards: ## Compare the dashboards with reference SQL; writes docs/dashboard_check.md
+check-dashboards: ## Compare Metabase, Power BI and reference SQL; writes docs/dashboard_check.md and docs/kpi_reconciliation.md
 	uv run python -m metabase.check
 
 check: up ## Compare the loaded data with the brief; writes docs/download_check.md
@@ -45,6 +45,27 @@ check: up ## Compare the loaded data with the brief; writes docs/download_check.
 
 test: up ## Test the loader and the CRM generator on made-up data (separate database)
 	uv run pytest -q
+
+# The checks use their own database, olist_ci, so your loaded data is never touched.
+fixture lint ci prove: export PGDATABASE = olist_ci
+
+fixture: ## Load the small made-up dataset into olist_ci (`make ci` creates it)
+	uv run python -m tests.make_fixture
+	uv run python -m ingestion.load_raw --data-dir data/fixture --batch-id fixture
+	uv run python -m crm.generate --out data/fixture/crm --batch-id fixture
+
+lint:    ## Check the SQL style
+	uv run sqlfluff lint dbt/models dbt/tests dbt/analyses
+	uv run sqlfluff lint sql_showcase --templater raw
+
+ci: up   ## Run the same checks as GitHub, except `make prove`
+	docker compose exec -T postgres sh -c 'dropdb --if-exists --force -U "$$POSTGRES_USER" olist_ci && createdb -U "$$POSTGRES_USER" olist_ci'
+	$(MAKE) fixture lint
+	uv run pytest -q
+	cd dbt && uv run dbt build
+
+prove: ci ## Break the project on purpose and check that every test can fail; writes docs/test_proof.md
+	uv run python -m tests.prove_dbt_tests
 
 docs: up ## Open the dbt documentation at http://localhost:8080
 	cd dbt && uv run dbt docs generate && uv run dbt docs serve

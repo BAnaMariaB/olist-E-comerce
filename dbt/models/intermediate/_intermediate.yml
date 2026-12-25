@@ -106,3 +106,52 @@ unit_tests:
       rows:
         - {order_id: newer, review_score: 1}
         - {order_id: tied, review_score: 4}
+
+  - name: each_order_has_one_payment_row
+    description: Two payments become one row with their sum. The largest one gives the payment type, and the first wins a tie.
+    model: int_order_payment_totals
+    given:
+      - input: ref('stg_order_payments')
+        rows:
+          - {order_id: split, payment_number: 1, payment_type: voucher, payment_installments: 1, payment_value: 20.10}
+          - {order_id: split, payment_number: 2, payment_type: credit_card, payment_installments: 3, payment_value: 80.05}
+          - {order_id: tied, payment_number: 2, payment_type: voucher, payment_installments: 1, payment_value: 50}
+          - {order_id: tied, payment_number: 1, payment_type: boleto, payment_installments: 1, payment_value: 50}
+    expect:
+      rows:
+        - {order_id: split, payment_total: 100.15, payment_count: 2, max_installments: 3, main_payment_type: credit_card}
+        - {order_id: tied, payment_total: "100.00", payment_count: 2, max_installments: 1, main_payment_type: boleto}
+
+  - name: each_zip_prefix_has_one_place
+    description: Customers and sellers decide before the geolocation file, then the most frequent spelling wins.
+    model: int_zip_places
+    given:
+      - input: ref('stg_customers')
+        rows:
+          - {zip_code_prefix: "01001", city: sao paulo, state: SP}
+      - input: ref('stg_sellers')
+        rows: []
+      - input: ref('stg_geolocation')
+        rows:
+          - {zip_code_prefix: "01001", city: são paulo, state: SP}
+          - {zip_code_prefix: "01001", city: são paulo, state: SP}
+          - {zip_code_prefix: "20010", city: rio, state: RJ}
+          - {zip_code_prefix: "20010", city: rio de janeiro, state: RJ}
+          - {zip_code_prefix: "20010", city: rio de janeiro, state: RJ}
+    expect:
+      rows:
+        - {zip_code_prefix: "01001", city: sao paulo, state: SP}
+        - {zip_code_prefix: "20010", city: rio de janeiro, state: RJ}
+
+  - name: points_outside_brazil_do_not_move_a_zip_prefix
+    model: int_zip_coordinates
+    given:
+      - input: ref('stg_geolocation')
+        rows:
+          - {zip_code_prefix: "20010", latitude: -22, longitude: -43}
+          - {zip_code_prefix: "20010", latitude: -24, longitude: -45}
+          - {zip_code_prefix: "20010", latitude: 41, longitude: -8}
+          - {zip_code_prefix: "99999", latitude: 41, longitude: -8}
+    expect:
+      rows:
+        - {zip_code_prefix: "20010", latitude: -23, longitude: -44}

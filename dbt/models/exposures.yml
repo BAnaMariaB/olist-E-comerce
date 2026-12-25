@@ -1,0 +1,52 @@
+version: 2
+
+# Who reads the marts. `uv run dbt ls --select +exposure:executive_overview` lists what a page depends on.
+# tests/test_metrics.py checks that this file matches the dashboards.
+exposures:
+  - name: executive_overview
+    label: 1. Executive overview (Metabase)
+    type: dashboard
+    maturity: high
+    description: Top-level health and what to fix first. For the Head of Marketplace Operations.
+    owner: {name: BAnaMariaB}
+    depends_on: [ref('fct_orders'), ref('fct_seller_orders'), ref('dim_customer'), ref('dim_date')]
+
+  - name: delivery_performance
+    label: 2. Delivery performance (Metabase)
+    type: dashboard
+    maturity: high
+    description: Where deliveries are late, and on which leg. For the logistics lead.
+    owner: {name: BAnaMariaB}
+    depends_on: [ref('fct_orders'), ref('fct_seller_orders'), ref('dim_date')]
+
+  - name: category_performance
+    label: 3. Category performance (Metabase)
+    type: dashboard
+    maturity: high
+    description: Which categories earn, which disappoint, and where freight weighs most. For category managers.
+    owner: {name: BAnaMariaB}
+    depends_on: [ref('fct_category_orders'), ref('fct_order_items'), ref('dim_product')]
+
+  - name: seller_scorecard_page
+    label: 4. Seller scorecard (Metabase)
+    type: dashboard
+    maturity: high
+    description: Which sellers to coach first. For the seller success team.
+    owner: {name: BAnaMariaB}
+    depends_on: [ref('seller_scorecard'), ref('fct_seller_orders'), ref('dim_seller')]
+
+  - name: customers_and_crm
+    label: 5. Customers & CRM, synthetic data (Metabase)
+    type: dashboard
+    maturity: high
+    description: SYNTHETIC DATA. Who to win back, which channel converts, support and seller deals. For the CRM and marketing lead.
+    owner: {name: BAnaMariaB}
+    depends_on: [ref('dim_customer'), ref('campaign_scorecard'), ref('fct_support_tickets'), ref('fct_opportunities')]
+
+  - name: power_bi_executive_overview
+    label: Executive overview (Power BI)
+    type: dashboard
+    maturity: medium
+    description: The executive overview again in Power BI, from exported files. The numbers are checked, the page is not finished.
+    owner: {name: BAnaMariaB}
+    depends_on: [ref('fct_orders'), ref('fct_seller_orders'), ref('dim_customer'), ref('dim_date'), ref('dim_geography')]

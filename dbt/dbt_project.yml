@@ -18,6 +18,9 @@ models:
     marts:
       +schema: marts
       +materialized: table
+      # The columns and types in the YAML files are a contract: a build that changes them fails.
+      +contract:
+        enforced: true
       # Copies the descriptions into Postgres, where BI tools can read them.
       +persist_docs:
         relation: true

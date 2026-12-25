@@ -3,13 +3,13 @@
 with raw_items as (
     select distinct on (order_id, order_item_id) order_id, price::numeric + freight_value::numeric as amount
     from {{ source('raw', 'order_items') }}
-    order by order_id, order_item_id, _batch_id desc
+    order by order_id asc, order_item_id asc, _batch_id desc
 ),
 
 raw_orders as (
     select distinct on (order_id) order_id, order_status
     from {{ source('raw', 'orders') }}
-    order by order_id, _batch_id desc
+    order by order_id asc, _batch_id desc
 ),
 
 totals as (

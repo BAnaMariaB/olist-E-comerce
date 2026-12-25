@@ -19,7 +19,7 @@ aged as (
         customer_unique_id,
         cohort_month,
         (extract(year from purchase_month) - extract(year from cohort_month)) * 12
-            + extract(month from purchase_month) - extract(month from cohort_month) as month_number
+        + extract(month from purchase_month) - extract(month from cohort_month) as month_number
     from purchases
 ),
 
@@ -43,8 +43,9 @@ select
     case when cohort_month <= date '2018-07-01' then round(100.0 * month_1 / customers, 2) end as percent_month_1,
     case when cohort_month <= date '2018-06-01' then round(100.0 * month_2 / customers, 2) end as percent_month_2,
     case when cohort_month <= date '2018-05-01' then round(100.0 * month_3 / customers, 2) end as percent_month_3,
-    case when cohort_month <= date '2018-02-01'
-        then round(100.0 * months_1_to_6 / customers, 2)
+    case
+        when cohort_month <= date '2018-02-01'
+            then round(100.0 * months_1_to_6 / customers, 2)
     end as percent_months_1_to_6
 from cohorts
 order by cohort_month;

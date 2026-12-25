@@ -4,7 +4,7 @@
 with bought as (
     select distinct touches.touch_id
     from {{ ref('stg_crm_campaign_touches') }} as touches
-    inner join {{ ref('stg_crm_contacts') }} as contacts using (contact_id)
+    inner join {{ ref('stg_crm_contacts') }} using (contact_id)
     inner join {{ ref('stg_crm_campaigns') }} as campaigns using (campaign_id)
     inner join {{ ref('int_orders') }} as orders using (customer_unique_id)
     where orders.is_revenue_status = 1

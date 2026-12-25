@@ -17,3 +17,5 @@ One short record per significant choice. New records are added as the choice is 
 | [0011](0011-revenue-at-risk.md) | Revenue at risk, and ranking sellers by what can be recovered | Accepted |
 | [0012](0012-synthetic-crm.md) | CRM conversions are real purchases, and channels are assigned at random | Accepted |
 | [0013](0013-power-bi-from-files.md) | Power BI reads exported files, not the database | Accepted |
+| [0014](0014-ci-builds-everything-on-made-up-data.md) | CI builds the whole project on made-up data | Accepted |
+| [0015](0015-rules-in-the-marts-only.md) | Business rules live in the marts, and the marts are a contract | Accepted |

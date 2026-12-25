@@ -1,13 +1,15 @@
-"""Check the dashboards against the database and write docs/dashboard_check.md.
+"""Check the dashboards against the database. Writes docs/dashboard_check.md and docs/kpi_reconciliation.md.
 
 Run with: uv run python -m metabase.check
 1. Every chart must return rows.
 2. Every KPI tile must equal a reference query. The references read the staging views and repeat
    the KPI rules on purpose, so a mistake in the marts or in Metabase shows up as a difference.
-3. The state filter must reach the tiles: the same KPIs are compared for one state.
+3. The filters must reach the tiles: the same KPIs are compared for one state and for one year.
+4. The Power BI values recorded in docs/powerbi_check.md must agree too.
 """
 
 import os
+import re
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -16,7 +18,8 @@ import psycopg
 from metabase.client import connect
 from metabase.provision import COLLECTION, FILTERS, find
 
-REPORT = Path(__file__).resolve().parent.parent / "docs" / "dashboard_check.md"
+DOCS = Path(__file__).resolve().parent.parent / "docs"
+REPORT, POWER_BI, RECONCILIATION = DOCS / "dashboard_check.md", DOCS / "powerbi_check.md", DOCS / "kpi_reconciliation.md"
 TEST_STATE = "RJ"
 
 COUNTED = "o.order_status in ('delivered', 'shipped', 'invoiced', 'processing', 'approved')"
@@ -67,22 +70,67 @@ REFERENCES |= {
     "Win rate" + SYNTHETIC: """select sum((stage = 'won')::integer)::numeric / sum((stage in ('won', 'lost'))::integer)
                                from staging.stg_crm_opportunities""",
 }
-# A customer's state is the one of the latest order, so these have no simple reference by state.
-# Campaigns and deals have no state.
-NOT_BY_STATE = {"Repeat-purchase rate", *(name + SYNTHETIC for name in ("At-risk customers", "Campaign conversion rate", "Win rate"))}
+# A customer's state is the one of the latest order.
+REPEAT_IN_STATE = f"""
+    select avg(case when people.orders >= 2 then 1.0 else 0 end) from (
+        select c.customer_unique_id, count(*) filter (where {COUNTED}) as orders,
+               (array_agg(c.state order by o.purchased_at desc, o.order_id))[1] as state
+        from {ORDERS} group by 1) people
+    where people.orders > 0 and people.state = '{TEST_STATE}'"""
+
+# Scope: (condition for the reference query, dashboard filters).
+SCOPES = {
+    "No filter": ("", {}),
+    "State RJ": (f"and c.state = '{TEST_STATE}'", {"state": [TEST_STATE]}),
+    "Year 2018": ("and extract(year from o.purchased_at) = 2018", {"date": "2018-01-01~2018-12-31"}),
+}
+# Campaigns and deals have no state, at-risk customers have no simple reference by state,
+# and the CRM page has no date filter.
+SYNTHETIC_NAMES = {name for name in REFERENCES if name.endswith(SYNTHETIC)}
+LEFT_OUT = {"No filter": set(), "State RJ": SYNTHETIC_NAMES - {"SLA breach rate" + SYNTHETIC}, "Year 2018": SYNTHETIC_NAMES}
 
 
-def run_card(api, dashboard, box, state=None):
+def reference(name, scope):
+    if (name, scope) == ("Repeat-purchase rate", "State RJ"):
+        return REPEAT_IN_STATE
+    return REFERENCES[name].format(state=SCOPES[scope][0])
+
+
+def run_card(api, dashboard, box, filters):
     # Always sent, even when empty: Metabase remembers the last value and would show it on the dashboard.
     parameters = [
-        {"id": m["parameter_id"], "type": FILTERS["state"]["type"], "value": [state] if state else None, "target": m["target"]}
-        for m in box["parameter_mappings"] if m["parameter_id"] == FILTERS["state"]["id"]
+        {"id": filter_["id"], "type": filter_["type"], "value": filters.get(name), "target": mapping["target"]}
+        for name, filter_ in FILTERS.items() for mapping in box["parameter_mappings"] if mapping["parameter_id"] == filter_["id"]
     ]
     path = f"dashboard/{dashboard['id']}/dashcard/{box['id']}/card/{box['card_id']}/query"
     result = api.post(path, {"parameters": parameters})
     if result.get("error") or result["status"] != "completed":
         raise SystemExit(f"{box['card']['name']} failed: {result.get('error')}")
     return result["data"]["rows"]
+
+
+def write_reconciliation(values):
+    """Put the three-way table in docs/kpi_reconciliation.md. Returns the KPIs that differ."""
+    lines, wrong = [], []
+    for line in POWER_BI.read_text(encoding="utf-8").splitlines():
+        cells = [cell.strip() for cell in line.strip("|").split("|")]
+        if len(cells) != 5 or cells[1] not in SCOPES:
+            continue
+        name, scope, _, power_bi, _ = cells
+        decimals = len(power_bi.partition(".")[2])
+        expected, metabase = values[name, scope]
+        shown = [f"{expected:,.{decimals}f}", f"{metabase:,.{decimals}f}", power_bi]
+        same = len(set(shown)) == 1
+        lines.append(f"| {name} | {scope} | {' | '.join(shown)} | {'none' if same else '**yes**'} |")
+        if not same:
+            wrong.append(f"{name} ({scope}) in the three-way table")
+    if not lines:
+        raise SystemExit(f"No Power BI value found in {POWER_BI.name}")
+    table = "\n".join(["| KPI | Filter | Reference SQL | Metabase | Power BI | Difference |", "|---|---|---|---|---|---|", *lines])
+    text = RECONCILIATION.read_text(encoding="utf-8")
+    text = re.sub(r"(<!-- table -->\n).*?(\n<!-- end of table -->)", lambda m: m[1] + table + m[2], text, flags=re.DOTALL)
+    RECONCILIATION.write_text(text, encoding="utf-8")
+    return wrong
 
 
 def main():
@@ -92,32 +140,34 @@ def main():
     boxes = [(page, box) for page in pages for box in page["dashcards"] if box["card_id"]]
     tiles = {box["card"]["name"]: (page, box) for page, box in boxes}
 
+    asked = [(name, scope) for scope in SCOPES for name in REFERENCES if name not in LEFT_OUT[scope]]
+    filtered = [(name, scope) for name, scope in asked if scope != "No filter"]
     with ThreadPoolExecutor(4) as pool:
-        by_state = [name for name in REFERENCES if name not in NOT_BY_STATE]
-        one_state = dict(zip(by_state, pool.map(lambda name: run_card(api, *tiles[name], TEST_STATE)[0][0], by_state)))
+        found = dict(zip(filtered, pool.map(lambda pair: run_card(api, *tiles[pair[0]], SCOPES[pair[1]][1])[0][0], filtered)))
         # Without a filter last, so that the dashboards open unfiltered afterwards.
-        rows = dict(zip((box["card"]["name"] for _, box in boxes), pool.map(lambda pair: run_card(api, *pair), boxes)))
-    empty = [name for name, found in rows.items() if not found]
-    everything = {name: rows[name][0][0] for name in REFERENCES}
+        rows = dict(zip((box["card"]["name"] for _, box in boxes), pool.map(lambda pair: run_card(api, *pair, {}), boxes)))
+    empty = [name for name, returned in rows.items() if not returned]
+    found |= {(name, "No filter"): rows[name][0][0] for name in REFERENCES}
 
-    lines, wrong = [], list(empty)
+    lines, wrong, values = [], list(empty), {}
     with psycopg.connect(
         host=os.environ.get("PGHOST", "127.0.0.1"), port=os.environ.get("PGPORT", "5432"), user=os.environ.get("PGUSER", "olist"),
         password=os.environ.get("PGPASSWORD", "olist"), dbname=os.environ.get("PGDATABASE", "olist"),
     ) as connection:
-        for scope, shown, condition in (("All of Brazil", everything, ""), (TEST_STATE, one_state, f"and c.state = '{TEST_STATE}'")):
-            for name, value in shown.items():
-                expected = float(connection.execute(REFERENCES[name].format(state=condition)).fetchone()[0])
-                # Delivery days are stored with two decimals, so their average may differ slightly.
-                same = abs(float(value) - expected) < (0.001 if "days" in name else 0.000001)
-                lines.append(f"| {name} | {scope} | {expected:,.4f} | {float(value):,.4f} | {'yes' if same else '**no**'} |")
-                if not same:
-                    wrong.append(f"{name} ({scope})")
+        for name, scope in asked:
+            expected, value = float(connection.execute(reference(name, scope)).fetchone()[0]), float(found[name, scope])
+            values[name, scope] = expected, value
+            # Delivery days are stored with two decimals, so their average may differ slightly.
+            same = abs(value - expected) < (0.001 if "days" in name else 0.000001)
+            lines.append(f"| {name} | {scope} | {expected:,.4f} | {value:,.4f} | {'yes' if same else '**no**'} |")
+            if not same:
+                wrong.append(f"{name} ({scope})")
+    wrong += write_reconciliation(values)
 
     REPORT.write_text("\n".join([
         "# Dashboard check", "",
         "Written by `make check-dashboards`. The reference queries read the staging views, not the marts, "
-        "and are listed in `metabase/check.py`.", "",
+        "and are listed in `metabase/check.py`. [kpi_reconciliation.md](kpi_reconciliation.md) adds Power BI.", "",
         f"- Charts and tiles that return data: {len(boxes) - len(empty)} of {len(boxes)}",
         f"- KPI values that match the reference: {sum('| yes |' in line for line in lines)} of {len(lines)}", "",
         "| KPI | Filter | Reference SQL | Metabase | Same |", "|---|---|---|---|---|", *lines, "",

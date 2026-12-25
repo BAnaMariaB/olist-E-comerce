@@ -56,5 +56,5 @@ inner join category_sizes as size_b on size_b.category = pairs.category_b
 cross join order_count
 -- Rare pairs give huge lifts by accident.
 where pairs.orders_together >= 10
-order by pairs.orders_together desc, pairs.category_a, pairs.category_b
+order by pairs.orders_together desc, pairs.category_a asc, pairs.category_b asc
 limit 10;

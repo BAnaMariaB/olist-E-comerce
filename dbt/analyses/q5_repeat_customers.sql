@@ -29,7 +29,8 @@ first_orders as (
 groups as (
     select 1 as sort, 'everyone' as trait, 'everyone' as value, came_back from first_orders
     union all
-    select 2, 'delivery', delivery_outcome, came_back from first_orders where is_delivered_with_dates = 1
+    select 2, 'delivery', delivery_outcome, came_back from first_orders
+    where is_delivered_with_dates = 1
     union all
     select 3, 'items in the order', case when item_count > 1 then 'two or more' else 'one' end, came_back from first_orders
     union all
@@ -49,4 +50,4 @@ select
 from groups
 group by sort, trait, value
 having count(*) >= 1000
-order by sort, percent_back desc
+order by sort asc, percent_back desc

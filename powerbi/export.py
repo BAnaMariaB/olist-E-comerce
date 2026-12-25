@@ -15,7 +15,7 @@ import psycopg
 import pyarrow as pa
 import pyarrow.parquet as pq
 
-from metabase.check import REFERENCES
+from metabase.check import SCOPES, reference
 
 OUTPUT = Path(__file__).resolve().parent.parent / "data" / "powerbi"
 
@@ -41,21 +41,8 @@ TABLES = {
 CHECKED = ["Revenue (GMV)", "Orders", "Average order value", "Revenue at risk", "Average review score",
            "Late-delivery rate", "Cancellation rate", "Repeat-purchase rate"]
 
-# The customer's state is the one of the latest order.
-REPEAT_IN_STATE = """
-    select avg(case when people.orders >= 2 then 1.0 else 0 end) from (
-        select c.customer_unique_id,
-               count(*) filter (where o.order_status in ('delivered', 'shipped', 'invoiced', 'processing', 'approved')) as orders,
-               (array_agg(c.state order by o.purchased_at desc, o.order_id))[1] as state
-        from staging.stg_orders o join staging.stg_customers c using (customer_id) group by 1) people
-    where people.orders > 0 and people.state = 'RJ'"""
-
-# Label: (condition for the reference query, the same filter in DAX).
-SCOPES = {
-    "No filter": ("", None),
-    "State RJ": ("and c.state = 'RJ'", 'dim_state[state] = "RJ"'),
-    "Year 2018": ("and extract(year from o.purchased_at) = 2018", "dim_date[year] = 2018"),
-}
+# The filters of metabase/check.py, in DAX.
+DAX_FILTERS = {"No filter": None, "State RJ": 'dim_state[state] = "RJ"', "Year 2018": "dim_date[year] = 2018"}
 
 
 def export_tables(connection):
@@ -71,10 +58,10 @@ def export_tables(connection):
 def write_check(connection):
     """A DAX query that puts every KPI next to the value from the staging views."""
     rows = []
-    for scope, (condition, dax_filter) in SCOPES.items():
+    for scope in SCOPES:
+        dax_filter = DAX_FILTERS[scope]
         for name in CHECKED:
-            query = REPEAT_IN_STATE if (name, scope) == ("Repeat-purchase rate", "State RJ") else REFERENCES[name].format(state=condition)
-            expected = float(connection.execute(query).fetchone()[0])
+            expected = float(connection.execute(reference(name, scope)).fetchone()[0])
             value = f"CALCULATE ( [{name}], {dax_filter} )" if dax_filter else f"[{name}]"
             rows.append(f'        ROW ( "KPI", "{name}", "Filter", "{scope}", "Reference SQL", {expected!r}, "Power BI", {value} )')
     (OUTPUT / "check.dax").write_text("\n".join([

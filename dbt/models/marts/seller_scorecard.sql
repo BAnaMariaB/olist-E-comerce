@@ -36,11 +36,12 @@ measured as (
 ranked as (
     select
         *,
-        case when is_rankable = 1 and is_active = 1 then
-            row_number() over (
-                partition by is_rankable, is_active
-                order by recoverable_revenue desc, seller_id
-            )
+        case
+            when is_rankable = 1 and is_active = 1
+                then row_number() over (
+                        partition by is_rankable, is_active
+                        order by recoverable_revenue desc, seller_id asc
+                    )
         end as priority_rank
     from measured
 )

@@ -15,9 +15,9 @@ cumulative as (
         row_number() over largest_first as position,
         count(*) over () as all_sellers,
         sum(revenue) over (largest_first rows between unbounded preceding and current row)
-            / sum(revenue) over () as cumulative_share
+        / sum(revenue) over () as cumulative_share
     from seller_revenue
-    window largest_first as (order by revenue desc, seller_id)
+    window largest_first as (order by revenue desc, seller_id asc)
 ),
 
 targets (target_share) as (

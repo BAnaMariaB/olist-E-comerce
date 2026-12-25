@@ -19,3 +19,6 @@ One short record per significant choice. New records are added as the choice is 
 | [0013](0013-power-bi-from-files.md) | Power BI reads exported files, not the database | Accepted |
 | [0014](0014-ci-builds-everything-on-made-up-data.md) | CI builds the whole project on made-up data | Accepted |
 | [0015](0015-rules-in-the-marts-only.md) | Business rules live in the marts, and the marts are a contract | Accepted |
+| [0016](0016-incremental-facts-by-order.md) | Both facts are updated by whole order | Accepted |
+| [0017](0017-snapshot-for-account-history.md) | Account history comes from a dbt snapshot | Accepted |
+| [0018](0018-other-dimensions-type-1.md) | The other dimensions keep only the current state | Accepted |

@@ -1,0 +1,17 @@
+version: 2
+
+# SYNTHETIC. dbt adds a row when `updated_at` moves forward, and closes the previous one.
+# The strategy must be `timestamp`: `check` would date each version with the moment dbt ran,
+# and no order from 2017 would find one. See decision 0017.
+#
+# Never drop this table to repair it: the history it holds is not in any other table except raw.
+snapshots:
+  - name: crm_accounts_history
+    description: Synthetic. One row per version of a seller account, as recorded after each batch.
+    relation: ref('stg_crm_accounts')
+    config:
+      schema: snapshots
+      unique_key: account_id
+      strategy: timestamp
+      updated_at: updated_at
+      tags: [synthetic]

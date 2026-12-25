@@ -165,6 +165,13 @@ models:
           - not_null
           - relationships:
               arguments: {to: ref('dim_seller'), field: seller_id}
+      - name: account_version_key
+        data_type: text
+        description: "Synthetic. The version of the seller's account that was valid at the moment of the purchase. Joins to `dim_account`."
+        data_tests:
+          - not_null
+          - relationships:
+              arguments: {to: ref('dim_account'), field: account_version_key}
       - name: customer_unique_id
         data_type: text
         description: Joins to `dim_customer`.
@@ -659,6 +666,8 @@ unit_tests:
   - name: order_revenue_and_delivery_days
     description: Canceled orders bring no revenue, and an unknown delivery date never becomes zero days.
     model: fct_orders
+    overrides:
+      macros: {is_incremental: false}
     given:
       - input: ref('int_orders')
         rows:
@@ -728,6 +737,8 @@ unit_tests:
   - name: at_risk_needs_a_counted_order_and_a_bad_experience
     description: Late or badly reviewed orders are at risk, a missing review is not a bad one, and canceled orders never count.
     model: fct_orders
+    overrides:
+      macros: {is_incremental: false}
     given:
       - input: ref('int_orders')
         rows:
@@ -784,6 +795,8 @@ unit_tests:
   - name: freight_ratio_and_item_revenue
     description: The ratio is freight divided by price, whatever the status. A free item has no ratio, and canceled items bring no revenue.
     model: fct_order_items
+    overrides:
+      macros: {is_incremental: false}
     given:
       - input: ref('int_orders')
         rows:
@@ -795,12 +808,43 @@ unit_tests:
           - {order_item_key: at_half, order_id: counted, price: 20, freight_value: 10}
           - {order_item_key: free, order_id: counted, price: 0, freight_value: 8}
           - {order_item_key: canceled, order_id: canceled, price: 10, freight_value: 12}
+      - input: ref('dim_account')
+        rows: []
     expect:
       rows:
         - {order_item_key: light, item_total: "125.00", revenue: "125.00", freight_ratio: "0.25000000", is_high_freight: 0}
         - {order_item_key: at_half, item_total: "30.00", revenue: "30.00", freight_ratio: "0.50000000", is_high_freight: 1}
         - {order_item_key: free, item_total: "8.00", revenue: "8.00", freight_ratio: null, is_high_freight: 1}
         - {order_item_key: canceled, item_total: "22.00", revenue: "0.00", freight_ratio: "1.20000000", is_high_freight: 1}
+
+  - name: items_get_the_account_version_of_their_purchase
+    description: A version is valid from the start of its first day until just before the next version. The latest one has no end.
+    model: fct_order_items
+    overrides:
+      macros: {is_incremental: false}
+    given:
+      - input: ref('dim_account')
+        rows:
+          - {account_version_key: first, seller_id: s1, valid_from: 2018-01-01, valid_to: 2018-02-28}
+          - {account_version_key: second, seller_id: s1, valid_from: 2018-02-28, valid_to: null}
+          - {account_version_key: other_seller, seller_id: s2, valid_from: 2018-01-01, valid_to: null}
+      - input: ref('int_orders')
+        rows:
+          - {order_id: just_before, purchased_at: 2018-02-27 23:59:59}
+          - {order_id: exactly_on, purchased_at: 2018-02-28 00:00:00}
+          - {order_id: long_after, purchased_at: 2018-08-01 10:00:00}
+      - input: ref('stg_order_items')
+        rows:
+          - {order_item_key: a, order_id: just_before, seller_id: s1}
+          - {order_item_key: b, order_id: exactly_on, seller_id: s1}
+          - {order_item_key: c, order_id: long_after, seller_id: s1}
+          - {order_item_key: d, order_id: long_after, seller_id: s2}
+    expect:
+      rows:
+        - {order_item_key: a, account_version_key: first}
+        - {order_item_key: b, account_version_key: second}
+        - {order_item_key: c, account_version_key: second}
+        - {order_item_key: d, account_version_key: other_seller}
 
   - name: sellers_share_the_outcome_but_not_the_revenue
     description: In an order with two sellers, both carry the late delivery and the score, and each keeps its own revenue. Handing over exactly at the limit is in time.

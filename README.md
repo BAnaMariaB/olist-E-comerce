@@ -83,7 +83,8 @@ If port 5432 or 3000 is already in use, copy `.env.example` to `.env` and change
 | `make test` | Tests the loader and the CRM generator on made-up data, in a separate database |
 | `make ci` | Runs the same checks as GitHub, on made-up data in a separate database |
 | `make prove` | Does the same, then breaks the project on purpose to check that every test can fail. Takes a few minutes |
-| `make psql` | Opens a SQL prompt |
+| `make replay` | Replays the data month by month in a separate database, and checks the result. Takes about 6 minutes |
+| `make psql` | Opens a SQL prompt. `make psql DB=olist_replay` opens the replayed data |
 | `make down` | Stops Postgres and Metabase, and keeps the data |
 | `make reset` | Stops both and **deletes** the loaded data and everything in Metabase |
 
@@ -118,15 +119,32 @@ Products and sellers belong to an item; delivery, reviews and payments belong to
 | `fct_seller_orders`, `fct_category_orders` | Order and seller, or order and category, for ratings |
 | `seller_scorecard` | Seller, with what could be recovered |
 | `dim_customer`, `dim_seller`, `dim_product`, `dim_date`, `dim_geography` | Customer, seller, product, day, zip code |
-| Synthetic: `fct_campaign_touches`, `fct_support_tickets`, `fct_opportunities`, `campaign_scorecard`, `dim_account`, `dim_campaign` | Touch, ticket, deal, campaign, account, campaign |
+| Synthetic: `fct_campaign_touches`, `fct_support_tickets`, `fct_opportunities`, `campaign_scorecard`, `dim_account`, `dim_campaign` | Touch, ticket, deal, campaign, version of a seller account, campaign |
+
+### When the data changes
+
+Olist is one export, so nothing in it changes. `make replay` delivers it again in 26 monthly batches, in a separate database: orders come back when they are shipped or delivered, reviews arrive after their orders, and seller accounts change manager. A full rebuild takes less than a minute at this volume, so the replay is there to prove the results stay right, not to save time.
+
+- The two fact tables only recalculate the orders that a batch touches.
+- `dim_account` keeps every version of a synthetic seller account, and each item points to the version valid at the purchase. "Who managed this seller at the time?" and "who manages it now?" are [two different answers](docs/monthly_replay.md#who-managed-the-seller-when-the-sale-was-made).
+
+The source does not say when a row became known, so I had to assume it:
+
+- Orders, items, payments and customers arrive in the month of the purchase. An order comes back in each month in which it was approved, shipped or delivered.
+- Reviews arrive in the month they were created, never before their order.
+- Canceled orders are known to be canceled from the start, because Olist gives no cancellation date.
+- Products, sellers and zip codes arrive once, with the first batch.
+
+The [replay page](docs/monthly_replay.md#when-does-each-row-arrive) explains each one and its limits.
 
 ## Can the numbers be trusted?
 
 - **Revenue matches the raw files to the cent:** BRL 15,735,527.03, tested at every build.
 - **The BI tools agree:** [8 KPIs in Metabase, Power BI and reference SQL](docs/kpi_reconciliation.md) that does not read the marts, 24 of 24 values equal.
-- **289 dbt tests:** 285 pass and 4 give a warning, each [explained](docs/data_validation.md#tests).
-- **Every test can fail:** a script [breaks the project in 26 ways](docs/test_proof.md) and checks that each test reacts. [One mistake in detail](docs/test_failure.md): one deleted `distinct on` would have turned BRL 15.7 million into 39.5 million.
-- **Every pull request is checked** on GitHub: SQL style, the full build on made-up data, and the proof above.
+- **298 dbt tests:** 294 pass and 4 give a warning, each [explained](docs/data_validation.md#tests).
+- **The numbers hold when data changes:** the same orders [delivered in 26 monthly batches](docs/monthly_replay.md) end in exactly the same rows as one full build. Loading a month twice changes nothing.
+- **Every test can fail:** a script [breaks the project in 33 ways](docs/test_proof.md) and checks that each test reacts. [One mistake in detail](docs/test_failure.md): one deleted `distinct on` would have turned BRL 15.7 million into 39.5 million.
+- **Every pull request is checked** on GitHub: SQL style, the full build on made-up data, two batches against a full rebuild, and the proof above.
 - **Two revenue figures, one explanation:** payments show BRL 273,345 more than items, and [99% of the gap](docs/kpi_reconciliation.md#2-items-or-payments-which-revenue-is-right) is canceled or unavailable orders.
 
 ## Known limits
@@ -141,10 +159,8 @@ Products and sellers belong to an item; delivery, reviews and payments belong to
 
 ## What I would change next
 
-1. **Replay the data month by month**, with incremental models, to show that the results hold when orders change.
-2. **Keep the history of seller accounts**, to know who managed a seller at the time of a sale.
-3. **Speed up the slowest dashboard queries**, with query plans before and after.
-4. **Limit each regional team to its own region**, with row-level security in PostgreSQL.
+1. **Speed up the slowest dashboard queries**, with query plans before and after.
+2. **Limit each regional team to its own region**, with row-level security in PostgreSQL.
 
 ## Documents
 
@@ -157,7 +173,8 @@ Products and sellers belong to an item; delivery, reviews and payments belong to
 | [Data validation](docs/data_validation.md) | Row counts, revenue reconciliation, KPI values and tests |
 | [KPI reconciliation](docs/kpi_reconciliation.md) | The same KPIs in three tools, and why items and payments differ |
 | [Every question and measure](docs/metric_inventory.md) | What each chart calculates, with no business rule in it |
-| [Decision log](docs/decisions/README.md) | 15 choices, each with the alternatives rejected |
+| [Monthly replay](docs/monthly_replay.md) | How 26 monthly batches are made and checked, and who managed a seller at the time of a sale |
+| [Decision log](docs/decisions/README.md) | 18 choices, each with the alternatives rejected |
 | [Synthetic CRM data](docs/crm_generation_assumptions.md) | Every rule and rate behind the invented data |
 | [Power BI guide](powerbi/README.md) | How to rebuild the executive overview in Power BI Desktop |
 

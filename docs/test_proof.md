@@ -2,8 +2,8 @@
 
 Written by `make prove`, on throwaway copies of a small made-up dataset. It stops with an error if one test was never seen failing.
 
-- **15 tests on business rules and 14 unit tests:** each one failed at least once below, or gives a warning on oddities put in the dataset on purpose.
-- **260 column tests** (14 accepted_values, 166 not_null, 36 relationships, 44 unique): each one passed on a good copy of its table, then failed after one value was made wrong.
+- **19 tests on business rules and 15 unit tests:** each one failed at least once below, or gives a warning on oddities put in the dataset on purpose.
+- **264 column tests** (14 accepted_values, 170 not_null, 37 relationships, 43 unique): each one passed on a good copy of its table, then failed after one value was made wrong.
 
 ## Mistakes put in on purpose
 
@@ -34,9 +34,23 @@ Written by `make prove`, on throwaway copies of a small made-up dataset. It stop
 | A contact who received campaigns has not accepted marketing | raw data | `crm_touches_need_consent_and_a_first_purchase` |  |
 | A ticket opens before its order | raw data | `crm_tickets_follow_their_order` |  |
 | An open deal has a close date | raw data | `crm_open_deals_need_an_active_seller` |  |
-| An account starts after its first sale | raw data | `crm_accounts_match_seller_activity` | 1 |
+| An account starts after its first sale | raw data | `crm_accounts_match_seller_activity` | 4 |
+| An account version starts one moment too late | `fct_order_items.sql` | `items_get_the_account_version_of_their_purchase` |  |
+| The first account version starts at its first change instead of its first day | `dim_account.sql` | `crm_account_versions_have_no_gap_or_overlap`, `crm_items_have_one_account_version` |  |
+| An account changes, but its date of change does not | raw data | `crm_current_accounts_match_the_latest_extract` |  |
+| A monthly batch contains a date from a later month | raw data | `monthly_batches_know_nothing_later` |  |
 
 A contract is the list of columns and types that each mart promises. It stops the build before any test runs.
+
+## Mistakes in the monthly replay
+
+These only show when the data arrives in several batches. Each one was loaded in two batches, and `make replay-check` stopped:
+
+| Mistake | Where | What the replay answered |
+|---|---|---|
+| A review that arrives later does not update its order | `only_changed_orders.sql` | The replayed facts differ from a full rebuild. |
+| An order whose status changes is not processed again | `only_changed_orders.sql` | The replayed facts differ from a full rebuild. |
+| Staging keeps the first version of an order instead of the latest | `stg_orders.sql` | ... orders are not in their final state after the last batch. |
 
 ## Warnings
 

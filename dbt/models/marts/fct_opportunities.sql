@@ -1,5 +1,6 @@
 {{ config(tags=['synthetic']) }}
 
+-- The tier is the current one, on purpose: the invented deals were drawn from it.
 -- A deal is only lost after a proposal (generation rule), so every stage but prospect has had one.
 select
     deals.opportunity_id,
@@ -18,3 +19,4 @@ select
     case when deals.stage in ('prospect', 'proposal') then deals.amount_brl else 0 end as open_amount_brl
 from {{ ref('stg_crm_opportunities') }} as deals
 inner join {{ ref('dim_account') }} as accounts using (account_id)
+where accounts.is_current = 1

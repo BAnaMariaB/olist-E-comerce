@@ -33,6 +33,7 @@ RECENT_DAYS = 180  # A seller or customer without a purchase for this long is in
 TIER_FROM_REVENUE = [("gold", 5000), ("silver", 1000), ("bronze", 0)]  # BRL over the last 90 days
 ACCOUNT_MANAGERS = ["Ana Lima", "Bruno Costa", "Carla Dias", "Diego Rocha", "Elisa Melo", "Fabio Nunes"]
 ONBOARDING_DAYS_BEFORE_FIRST_ORDER = (5, 60)
+NEW_MANAGER_RATE = 0.02  # Share of accounts that change hands each month.
 
 # --- Contacts: one per customer. Channel: (share of contacts, share who accept marketing) ---
 ACQUISITION = {
@@ -97,10 +98,18 @@ class Order(NamedTuple):
     delivered_at: datetime | None
     estimated_at: datetime
     review_score: int | None
+    approved_at: datetime | None = None
+    handed_to_carrier_at: datetime | None = None
 
     @property
     def counts(self):
         return self.status in ("delivered", "shipped", "invoiced", "processing", "approved")
+
+    @property
+    def counts_from(self):
+        """An order counts as revenue once it has been approved, shipped or delivered. Before that it is only created."""
+        steps = [moment for moment in (self.approved_at, self.handed_to_carrier_at, self.delivered_at) if moment]
+        return max(self.purchased_at, min(steps)) if steps else self.purchased_at
 
     @property
     def is_late(self):
@@ -128,30 +137,73 @@ def pick(rng, shares):
     return rng.choices(list(shares), weights=list(shares.values()))[0]
 
 
-def make_accounts(orders, sales, today):
-    rng = dice("accounts")
-    by_id = {order.order_id: order for order in orders}
-    history = {}
-    for sale in sales:
-        history.setdefault(sale.seller_id, []).append((by_id[sale.order_id], sale.amount))
+def month_of(moment):
+    return f"{moment:%Y-%m}"
 
-    accounts, last_sales = [], {}
-    for number, (seller, sold) in enumerate(sorted(history.items()), start=1):
-        counted = [(order.purchased_at.date(), amount) for order, amount in sold if order.counts]
-        last_sale = max((day for day, _ in counted), default=None)
-        recent = sum(amount for day, amount in counted if day > today - timedelta(days=90))
-        first_order = min(order.purchased_at for order, _ in sold).date()
-        account = {
-            "account_id": f"ACC-{number:05}", "seller_id": seller,
-            "tier": next(tier for tier, least in TIER_FROM_REVENUE if recent >= least),
-            "onboarding_date": first_order - timedelta(days=rng.randint(*ONBOARDING_DAYS_BEFORE_FIRST_ORDER)),
-            "account_manager": rng.choice(ACCOUNT_MANAGERS),
-            "status": "active" if last_sale and last_sale > today - timedelta(days=RECENT_DAYS) else "inactive",
-            "updated_at": today,
-        }
-        accounts.append(account)
-        last_sales[account["account_id"]] = last_sale
-    return accounts, last_sales
+
+def first_accounts(orders, sales):
+    """The accounts as they were on their first day: bronze, with their first manager."""
+    rng = dice("accounts")
+    purchased = {order.order_id: order.purchased_at for order in orders}
+    first_order = {}
+    for sale in sales:
+        moment = purchased[sale.order_id]
+        first_order[sale.seller_id] = min(moment, first_order.get(sale.seller_id, moment))
+    accounts = []
+    for number, (seller, moment) in enumerate(sorted(first_order.items()), start=1):
+        onboarded = moment.date() - timedelta(days=rng.randint(*ONBOARDING_DAYS_BEFORE_FIRST_ORDER))
+        accounts.append({
+            "account_id": f"ACC-{number:05}", "seller_id": seller, "tier": "bronze", "onboarding_date": onboarded,
+            "account_manager": rng.choice(ACCOUNT_MANAGERS), "status": "inactive", "updated_at": onboarded,
+        })
+    return accounts
+
+
+def account_history(orders, sales, months):
+    """Return {month: every account known at the end of that month, in its state of that day}.
+
+    `months` must be consecutive and start with the month of the first order. Accounts are reviewed once a
+    month, on the day of the last sale of the month: tier, status and sometimes the manager. `updated_at`
+    is the day of the last change, whichever column changed, because the dbt snapshot relies on it.
+    """
+    orders, sales = sorted(orders), sorted(sales)
+    by_id = {order.order_id: order for order in orders}
+    sold = {}  # Seller -> what counts as revenue: (month it is known from, day, BRL)
+    for sale in sales:
+        order = by_id[sale.order_id]
+        if order.counts:
+            sold.setdefault(sale.seller_id, []).append((month_of(order.counts_from), order.purchased_at.date(), sale.amount))
+    known_days = [(month_of(order.counts_from), order.purchased_at.date()) for order in orders if order.counts]
+
+    accounts = first_accounts(orders, sales)
+    rng = dice("account changes")
+    history = {}
+    for month in months:
+        today = max((day for known, day in known_days if known <= month), default=None)
+        for account in accounts:
+            onboarded = month_of(account["onboarding_date"])
+            if onboarded > month:
+                continue
+            sales_so_far = [(day, amount) for known, day, amount in sold.get(account["seller_id"], ()) if known <= month]
+            last_sale = max((day for day, _ in sales_so_far), default=None)
+            is_active = last_sale is not None and last_sale > today - timedelta(days=RECENT_DAYS)
+            if onboarded == month or month == months[0]:
+                account["status"] = "active" if is_active else "inactive"
+                continue
+            if today is None or month_of(today) != month:
+                continue  # No sale this month, so nothing is reviewed.
+            recent = sum(amount for day, amount in sales_so_far if day > today - timedelta(days=90))
+            new = {
+                "tier": next(tier for tier, least in TIER_FROM_REVENUE if recent >= least),
+                "status": "active" if is_active else "inactive",
+                "account_manager": account["account_manager"],
+            }
+            if rng.random() < NEW_MANAGER_RATE:
+                new["account_manager"] = rng.choice([name for name in ACCOUNT_MANAGERS if name != account["account_manager"]])
+            if any(account[column] != value for column, value in new.items()):
+                account.update(new, updated_at=today)
+        history[month] = [dict(account) for account in accounts if month_of(account["onboarding_date"]) <= month]
+    return history
 
 
 def make_contacts(people, purchases, today):
@@ -259,12 +311,18 @@ def make_tickets(orders, contact_ids, now):
     return tickets
 
 
-def make_opportunities(accounts, last_sales, today):
+def make_opportunities(history, last_sales, today):
     rng = dice("opportunities")
     deals = []
+    managers = {}  # Account -> (first day, manager), oldest first
+    for accounts in history.values():
+        for account in accounts:
+            known = managers.setdefault(account["account_id"], [])
+            if not known or known[-1][1] != account["account_manager"]:
+                known.append((account["updated_at"] if known else account["onboarding_date"], account["account_manager"]))
     for account in accounts:
         chance, win_rate, typical = DEALS[account["tier"]]
-        last_sale = last_sales[account["account_id"]]
+        last_sale = last_sales.get(account["seller_id"])
         if last_sale is None:
             continue
         # No new deal once an inactive seller has stopped selling, so all its deals are decided by now.
@@ -280,9 +338,18 @@ def make_opportunities(accounts, last_sales, today):
             deals.append({
                 "opportunity_id": f"OPP-{len(deals) + 1:05}", "account_id": account["account_id"], "stage": stage,
                 "amount_brl": f"{rng.lognormvariate(math.log(typical), AMOUNT_SPREAD):.2f}", "created_at": created,
-                "close_date": decided if decided <= today else None, "owner": account["account_manager"],
+                "close_date": decided if decided <= today else None, "owner": next(name for day, name in reversed(managers[account["account_id"]]) if day <= created),
             })
     return deals
+
+
+def months_between(first, last):
+    """Every month from one to the other, both included, such as 2017-01."""
+    months = [first]
+    while months[-1] < last:
+        year, month = map(int, months[-1].split("-"))
+        months.append(f"{year + month // 12}-{month % 12 + 1:02}")
+    return months
 
 
 def generate(orders, sales):
@@ -298,21 +365,28 @@ def generate(orders, sales):
     # "Today" is the last purchase in the data, as in the RFM segments and the seller scorecard.
     now = max(moments[-1] for moments in purchases.values())
 
-    accounts, last_sales = make_accounts(orders, sales, now.date())
+    history = account_history(orders, sales, months_between(*(month_of(edge(o.purchased_at for o in orders)) for edge in (min, max))))
+    by_id = {order.order_id: order for order in orders}
+    last_sales = {}
+    for sale in sales:
+        if by_id[sale.order_id].counts:
+            day = by_id[sale.order_id].purchased_at.date()
+            last_sales[sale.seller_id] = max(day, last_sales.get(sale.seller_id, day))
     contacts = make_contacts(sorted({order.person for order in orders}), purchases, now.date())
     campaigns, touches = make_campaigns(contacts, purchases)
     contact_ids = {contact["customer_unique_id"]: contact["contact_id"] for contact in contacts}
     return {
-        "crm_accounts": accounts, "crm_contacts": contacts, "crm_campaigns": campaigns, "crm_campaign_touches": touches,
+        "crm_accounts": list(history.values())[-1], "crm_contacts": contacts, "crm_campaigns": campaigns, "crm_campaign_touches": touches,
         "crm_support_tickets": make_tickets(orders, contact_ids, now),
-        "crm_opportunities": make_opportunities(accounts, last_sales, now.date()),
+        "crm_opportunities": make_opportunities(history, last_sales, now.date()),
     }
 
 
 def read_olist(conn, batch_id):
     orders = conn.execute("""
         SELECT o.order_id, c.customer_unique_id, c.customer_state, o.order_status, o.order_purchase_timestamp::timestamp,
-               o.order_delivered_customer_date::timestamp, o.order_estimated_delivery_date::timestamp, r.review_score::int
+               o.order_delivered_customer_date::timestamp, o.order_estimated_delivery_date::timestamp, r.review_score::int,
+               o.order_approved_at::timestamp, o.order_delivered_carrier_date::timestamp
         FROM raw.orders o JOIN raw.customers c USING (customer_id, _batch_id)
         LEFT JOIN (SELECT DISTINCT ON (order_id) order_id, review_score FROM raw.order_reviews WHERE _batch_id = %(batch)s
                    ORDER BY order_id, review_creation_date DESC, review_answer_timestamp DESC, review_id) r USING (order_id)
@@ -325,9 +399,9 @@ def read_olist(conn, batch_id):
     return [Order(*row) for row in orders], [Sale(*row) for row in sales]
 
 
-def write_files(tables, folder):
+def write_files(tables, folder, sources=CRM_SOURCES):
     folder.mkdir(parents=True, exist_ok=True)
-    for table, source in CRM_SOURCES.items():
+    for table, source in sources.items():
         with (folder / source.file).open("w", encoding="utf-8", newline="") as f:
             writer = csv.DictWriter(f, source.columns, lineterminator="\n")
             writer.writeheader()

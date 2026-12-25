@@ -34,7 +34,7 @@ from (
             (select count(*) from {{ ref('stg_crm_opportunities') }}),
             (select count(*) from {{ ref('fct_opportunities') }})
         ),
-        ('accounts', (select count(*) from {{ ref('stg_sellers') }}), (select count(*) from {{ ref('dim_account') }})),
+        ('accounts', (select count(*) from {{ ref('stg_sellers') }}), (select sum(is_current) from {{ ref('dim_account') }})),
         (
             'contacts',
             (select count(distinct customer_unique_id) from {{ ref('stg_customers') }}),

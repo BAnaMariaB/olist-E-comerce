@@ -44,7 +44,7 @@ The freight ratio is an average of item ratios, as the KPI is defined. Total fre
 
 | Table | Raw rows | Rows in the mart |
 |---|---|---|
-| Accounts | 3,095 | 3,095 in `dim_account` |
+| Accounts | 3,095 | 3,095 current versions in `dim_account` |
 | Contacts | 96,096 | 96,096 in `dim_customer` |
 | Campaigns | 18 | 18 in `dim_campaign` |
 | Campaign touches | 144,185 | 144,185 in `fct_campaign_touches` |
@@ -53,7 +53,7 @@ The freight ratio is an average of item ratios, as the KPI is defined. Total fre
 
 ## Tests
 
-`dbt build` runs 289 tests: 275 on the data and 14 on the logic, using small made-up rows. 285 pass and 4 give a warning. The `TOTAL=335` that dbt prints also counts the 40 tables, views and seed it builds, and the 6 dashboards it knows about.
+`dbt build` runs 298 tests: 283 on the data and 15 on the logic, using small made-up rows. 294 pass and 4 give a warning. The `TOTAL=345` that dbt prints also counts the 41 tables, views, seed and snapshot it builds, and the 6 dashboards it knows about.
 
 A test that finds broken logic stops the build. A test that finds a known oddity of the source only warns:
 
@@ -77,6 +77,8 @@ Each KPI rule has a unit test on its difficult cases:
 | Freight ratio | `freight_ratio_and_item_revenue` | A price of zero |
 | Cancellation rate | `order_flags_follow_status_and_dates` | `unavailable` counts, `created` does not |
 
-**Can the tests fail?** `make prove` breaks the project on purpose and checks that every one of the 289 tests reacts: [test_proof.md](test_proof.md). [test_failure.md](test_failure.md) follows one mistake from start to finish.
+**Can the tests fail?** `make prove` breaks the project on purpose and checks that every one of the 298 tests reacts: [test_proof.md](test_proof.md). [test_failure.md](test_failure.md) follows one mistake from start to finish.
+
+**Do the numbers hold when data changes?** `make replay` loads the same data in 26 monthly batches and compares the result with a full rebuild: [replay_check.md](replay_check.md).
 
 **Left out on purpose:** freshness tests. They check that new data keeps arriving, and this export has not changed since 2021, so they would always fail or have to be set never to.

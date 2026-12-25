@@ -14,11 +14,11 @@ The scenario is fictional: review scores are slipping, few customers come back, 
 2. **Coach 20 sellers.** They bring in 9.9% of revenue, but hold about half of what could be recovered from the 586 active sellers with enough orders to rank.
 3. **Keep the retention budget small and test it.** Only 3.0% of customers buy again, and nothing measured here sets them clearly apart.
 
-The [findings](docs/findings.md) answer ten business questions, each with a number and an action.
+The [findings](docs/findings.md) answer ten business questions, each with a number and an action. A five-slide readout for the steering committee sums them up, in [English](docs/slides/steering_committee_en.pdf) and [French](docs/slides/steering_committee_fr.pdf).
 
 ![Executive overview dashboard in Metabase](docs/screenshots/executive_overview.png)
 
-**Status:** the warehouse, the five Metabase dashboards, the findings and the SQL showcase are done. The same overview is being rebuilt in Power BI: its [numbers are checked](docs/powerbi_check.md), the page itself is not finished.
+**Status:** the warehouse, the five Metabase dashboards, the findings, the slides and the SQL showcase are done. The same overview is being rebuilt in Power BI: its [numbers are checked](docs/powerbi_check.md), the page itself is not finished.
 
 **Real and synthetic data:** orders, sellers, customers and reviews are real. Campaigns, support tickets and seller deals are [invented](docs/crm_generation_assumptions.md) to show the method. Every chart that uses them says so, and none of the results above do.
 
@@ -152,7 +152,7 @@ The [replay page](docs/monthly_replay.md#when-does-each-row-arrive) explains eac
 - **The numbers hold when data changes:** the same orders [delivered in 26 monthly batches](docs/monthly_replay.md) end in exactly the same rows as one full build. Loading a month twice changes nothing.
 - **Every test can fail:** a script [breaks the project in 38 ways](docs/test_proof.md) and checks that each test reacts. [One mistake in detail](docs/test_failure.md): one deleted `distinct on` would have turned BRL 15.7 million into 39.5 million.
 - **Each regional role reads its own region and nothing else:** [checked by signing in as each one](docs/security.md#results). The regions add up to the total.
-- **Every pull request is checked** on GitHub: SQL style, the full build on made-up data, the access of each role, two batches against a full rebuild, and the proof above.
+- **Every pull request is checked** on GitHub: SQL style, the full build on made-up data, the access of each role, two batches against a full rebuild, and the proof above. A run takes about two and a half minutes.
 - **Two revenue figures, one explanation:** payments show BRL 273,345 more than items, and [99% of the gap](docs/kpi_reconciliation.md#2-items-or-payments-which-revenue-is-right) is canceled or unavailable orders.
 
 ## Known limits
@@ -176,6 +176,7 @@ The [replay page](docs/monthly_replay.md#when-does-each-row-arrive) explains eac
 |---|---|
 | [Business requirements](docs/business_requirements.md) | Stakeholders, KPI definitions, scope, and the assumptions made |
 | [Findings and recommendations](docs/findings.md) | One finding, one number and one action per question, with the queries in [dbt/analyses](dbt/analyses) |
+| Steering committee slides, [English](docs/slides/steering_committee_en.pdf) and [French](docs/slides/steering_committee_fr.pdf) | The answer, the evidence and three decisions to take, in five slides |
 | [SQL showcase](sql_showcase/README.md) | Ten annotated queries: window functions, cohorts, gaps and islands |
 | [Data notes](docs/data_notes.md) | What is odd in the source, and how the model handles it |
 | [Data validation](docs/data_validation.md) | Row counts, revenue reconciliation, KPI values and tests |

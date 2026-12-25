@@ -53,7 +53,7 @@ The freight ratio is an average of item ratios, as the KPI is defined. Total fre
 
 ## Tests
 
-`dbt build` runs 298 tests: 283 on the data and 15 on the logic, using small made-up rows. 294 pass and 4 give a warning. The `TOTAL=345` that dbt prints also counts the 41 tables, views, seed and snapshot it builds, and the 6 dashboards it knows about.
+`dbt build` runs 316 tests: 300 on the data and 16 on the logic, using small made-up rows. 312 pass and 4 give a warning. The `TOTAL=367` that dbt prints also counts the 44 tables, views, seeds and snapshot it builds, one setup step for the access rules, and the 6 dashboards it knows about.
 
 A test that finds broken logic stops the build. A test that finds a known oddity of the source only warns:
 
@@ -77,7 +77,7 @@ Each KPI rule has a unit test on its difficult cases:
 | Freight ratio | `freight_ratio_and_item_revenue` | A price of zero |
 | Cancellation rate | `order_flags_follow_status_and_dates` | `unavailable` counts, `created` does not |
 
-**Can the tests fail?** `make prove` breaks the project on purpose and checks that every one of the 298 tests reacts: [test_proof.md](test_proof.md). [test_failure.md](test_failure.md) follows one mistake from start to finish.
+**Can the tests fail?** `make prove` breaks the project on purpose and checks that every one of the 316 tests reacts: [test_proof.md](test_proof.md). [test_failure.md](test_failure.md) follows one mistake from start to finish.
 
 **Do the numbers hold when data changes?** `make replay` loads the same data in 26 monthly batches and compares the result with a full rebuild: [replay_check.md](replay_check.md).
 

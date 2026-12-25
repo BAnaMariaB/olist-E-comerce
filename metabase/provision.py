@@ -21,11 +21,9 @@ LINKS = {
     "fct_orders.purchase_date": "dim_date.date_day",
     "fct_seller_orders.purchase_date": "dim_date.date_day",
     "fct_category_orders.purchase_date": "dim_date.date_day",
-    "fct_order_items.purchase_date": "dim_date.date_day",
-    "fct_order_items.product_id": "dim_product.product_id",
     "fct_seller_orders.seller_id": "dim_seller.seller_id",
 }
-KEYS = ["dim_date.date_day", "dim_product.product_id", "dim_seller.seller_id"]
+KEYS = ["dim_date.date_day", "dim_seller.seller_id"]
 
 FILTERS = {
     "date": {"id": "f_date", "name": "Purchase date", "slug": "date", "type": "date/all-options"},
@@ -35,13 +33,13 @@ FILTERS = {
 }
 # The column each filter acts on, per table. A table that is not listed ignores the filter.
 FILTER_COLUMNS = {
-    "date": {t: "purchase_date" for t in ("fct_orders", "fct_seller_orders", "fct_category_orders", "fct_order_items")},
+    "date": {t: "purchase_date" for t in ("fct_orders", "fct_seller_orders", "fct_category_orders")},
     "state": {
         "fct_orders": "delivery_state", "fct_seller_orders": "delivery_state",
-        "fct_category_orders": "delivery_state", "fct_order_items": "delivery_state", "dim_customer": "state",
+        "fct_category_orders": "delivery_state", "dim_customer": "state",
         "fct_support_tickets": "delivery_state",
     },
-    "category": {"fct_category_orders": "category", "fct_order_items": "product_id>dim_product.category"},
+    "category": {"fct_category_orders": "category"},
     "seller_state": {"seller_scorecard": "seller_state", "fct_seller_orders": "seller_id>dim_seller.state"},
 }
 

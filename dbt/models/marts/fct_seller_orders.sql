@@ -1,3 +1,5 @@
+{{ config(grants={'+select': ['marts_regional']}, post_hook="{{ restrict_to_region('delivery_state') }}") }}
+
 -- One row per seller in each order. Delivery and review belong to the whole order, so every
 -- seller in it carries them. Revenue is the seller's own items only, so it still adds up.
 with seller_items as (

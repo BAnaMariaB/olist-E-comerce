@@ -11,7 +11,7 @@ Written by `make replay`. Do not edit by hand. [monthly_replay.md](monthly_repla
 | Orders carrying a date later than the end of their batch | 0 |
 | Tests run after each of the 26 batches | No failure |
 
-Whole replay: 5.9 minutes. Synthetic accounts: 10,306 versions of 3,095 accounts, 620 of them with more than one manager over time.
+Whole replay: 5.4 minutes. Synthetic accounts: 10,306 versions of 3,095 accounts, 620 of them with more than one manager over time.
 
 ## Batch by batch
 

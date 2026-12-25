@@ -22,3 +22,6 @@ One short record per significant choice. New records are added as the choice is 
 | [0016](0016-incremental-facts-by-order.md) | Both facts are updated by whole order | Accepted |
 | [0017](0017-snapshot-for-account-history.md) | Account history comes from a dbt snapshot | Accepted |
 | [0018](0018-other-dimensions-type-1.md) | The other dimensions keep only the current state | Accepted |
+| [0019](0019-sums-and-one-index-for-slow-queries.md) | Two changes for the slow queries, and no more | Accepted |
+| [0020](0020-access-rules-in-the-database.md) | Access rules live in the database | Accepted |
+| [0021](0021-no-streaming-no-cluster.md) | No Kafka, no Spark, no streaming | Accepted |

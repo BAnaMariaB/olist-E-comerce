@@ -1,3 +1,5 @@
+{{ config(grants={'+select': ['marts_regional']}) }}
+
 select
     products.product_id,
     products.category_portuguese,

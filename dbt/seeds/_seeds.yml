@@ -1,0 +1,46 @@
+version: 2
+
+seeds:
+  - name: state_regions
+    description: Brazil's 27 federative units and the official region (IBGE) of each. Region names are in English.
+    columns:
+      - name: state
+        description: Primary key. Two-letter code.
+        data_tests: [unique, not_null]
+      - name: state_name
+        description: Name in Portuguese.
+      - name: region
+        description: One of the five official regions.
+        data_tests:
+          - accepted_values:
+              arguments: {values: [North, Northeast, Central-West, Southeast, South]}
+
+  - name: security_user_region
+    description: >
+      Who may see which region, one row per user and region. PostgreSQL and Power BI both read this list.
+      The people are made up. Loading it also creates the database roles.
+    config:
+      schema: marts
+      # A user sees only their own lines of this list.
+      post_hook:
+        - "{{ create_logins() }}"
+        - "{{ restrict_rows('database_role = current_user') }}"
+      grants: {select: [marts_all, marts_regional]}
+    columns:
+      - name: user_email
+        description: The name that Power BI knows the user by.
+        data_tests: [not_null]
+      - name: database_role
+        description: The role that the same user connects to PostgreSQL with.
+        data_tests: [not_null]
+      - name: access_group
+        description: "Which tables the role may read: `marts_regional` for those that can be split by region, `marts_all` for every mart."
+        data_tests:
+          - accepted_values:
+              arguments: {values: [marts_regional, marts_all]}
+      - name: region
+        description: A region this user may see. Joins to `dim_state`.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments: {to: ref('state_regions'), field: region}

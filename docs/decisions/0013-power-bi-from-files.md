@@ -6,7 +6,7 @@
 Power BI Desktop runs on a Windows computer. Postgres runs on a Mac and accepts connections from that Mac only.
 
 ## Decision
-`powerbi/export.py` writes the columns the page needs to five Parquet files, which Power BI imports. All rules stay in the dbt models: the measures only sum, count, average and divide.
+`powerbi/export.py` writes the columns the page needs to six Parquet files, which Power BI imports. All rules stay in the dbt models: the measures only sum, count, average and divide.
 
 ## Rejected
 - **Opening Postgres to the home network:** the project's password is public in `.env.example`, and the database would only be reachable while the Mac is on.
@@ -16,4 +16,4 @@ Power BI Desktop runs on a Windows computer. Postgres runs on a Mac and accepts 
 ## Consequences
 - The report shows the data as it was at the last export.
 - `check.dax` compares 24 values in Power BI with reference SQL on the staging views.
-- One small table, `dim_state`, exists only in the export. It lists the states for the slicer.
+- The regional access rules of PostgreSQL do not reach a copy. The file needs its own role: see [0020](0020-access-rules-in-the-database.md).

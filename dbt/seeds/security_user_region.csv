@@ -1,0 +1,11 @@
+user_email,database_role,access_group,region
+north@olist.example,north_team,marts_regional,North
+northeast@olist.example,northeast_team,marts_regional,Northeast
+central.west@olist.example,central_west_team,marts_regional,Central-West
+southeast@olist.example,southeast_team,marts_regional,Southeast
+south@olist.example,south_team,marts_regional,South
+head.office@olist.example,head_office,marts_all,North
+head.office@olist.example,head_office,marts_all,Northeast
+head.office@olist.example,head_office,marts_all,Central-West
+head.office@olist.example,head_office,marts_all,Southeast
+head.office@olist.example,head_office,marts_all,South

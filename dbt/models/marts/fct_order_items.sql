@@ -3,7 +3,9 @@
     incremental_strategy='delete+insert',
     unique_key='order_id',
     on_schema_change='fail',
-    schema=var('fact_schema', 'marts')
+    schema=var('fact_schema', 'marts'),
+    grants={'+select': ['marts_regional']},
+    post_hook="{{ restrict_to_region('delivery_state') }}"
 ) }}
 
 -- unique_key is the order, not the item: all rows of a changed order are replaced together.

@@ -11,6 +11,8 @@ dataset, never on the real warehouse:
 3. The monthly replay. Each mistake goes into a copy of the project, and two batches are loaded with it.
    The comparison at the end must then fail.
 
+4. Who can read what. Each mistake opens or closes too much, and `security.check` must then fail.
+
 It stops with an error if any test was never seen failing, so a new test needs its own proof.
 
 Run with `make prove`, or in CI after `dbt build` on the made-up dataset.
@@ -90,6 +92,10 @@ BREAKAGES = [
              MART + "fct_orders.sql", "as is_low_review", "as is_bad_review"),
     Breakage("A mart column changes type", ("contract on dim_seller",),
              MART + "dim_seller.sql", ">= 30)::integer", ">= 30)::text"),
+    Breakage("Every item counts as heavy freight", ("freight_adds_up_per_category",),
+             MART + "fct_category_orders.sql", "sum(items.is_high_freight)", "count(items.is_high_freight)"),
+    Breakage("A fact table is built without its access rule", ("every_mart_has_an_access_rule",),
+             MART + "fct_seller_orders.sql", """, post_hook="{{ restrict_to_region('delivery_state') }}\"""", ""),
     # One bad row each, so the tests on business rules cannot pass by luck.
     Breakage("A touch is marked as converted without a purchase", ("crm_conversions_are_real_purchases",),
              bad_data="update raw.crm_campaign_touches set converted = 'True' where touch_id = (select min(touch_id) from raw.crm_campaign_touches where converted = 'False')"),
@@ -122,6 +128,17 @@ REPLAY_BREAKAGES = [
     Breakage("Staging keeps the first version of an order instead of the latest", (NOT_FINAL,),
              "staging/stg_orders.sql", "{{ latest_version('orders', ['order_id']) }}",
              "select distinct on (order_id) * from {{ source('raw', 'orders') }} order by order_id asc, _batch_id asc"),
+]
+
+# Mistakes in the access rules that leave every table with a policy. `must_fail` is what `security.check` must answer.
+SECURITY_BREAKAGES = [
+    Breakage("The access rule of the customers lets every row through", ("does not see exactly its own rows of dim_customer",),
+             MART + "dim_customer.sql", "restrict_to_region('state')", "restrict_rows('true')"),
+    Breakage("The seller scorecard, which adds up all regions, is opened to the regional teams", ("can read marts.seller_scorecard",),
+             MART + "seller_scorecard.sql", "-- One row per seller with at least one counted order, over the whole period.\n",
+             "{{ config(grants={'+select': ['marts_regional']}) }}\n"),
+    Breakage("Head office is missing one region", ("head_office does not see all of fct_orders",),
+             bad_data="delete from marts.security_user_region where database_role = 'head_office' and region = 'South'"),
 ]
 REPLAY = """
 import sys
@@ -200,6 +217,28 @@ def try_replay_breakage(number, breakage, folder):
     return done.returncode != 0 and breakage.must_fail[0] in done.stderr
 
 
+def try_security_breakage(number, breakage, folder):
+    """Return True when the security check stops with the expected message."""
+    database = f"{BASE}_security_proof_{number}"
+    project = broken_copy(breakage, folder / f"security{number}")
+    with connect("postgres") as admin:
+        name = sql.Identifier(database)
+        admin.execute(sql.SQL("DROP DATABASE IF EXISTS {} WITH (FORCE)").format(name))
+        admin.execute(sql.SQL("CREATE DATABASE {} TEMPLATE {}").format(name, sql.Identifier(BASE)))
+        try:
+            if breakage.bad_data:
+                with connect(database) as connection:
+                    if connection.execute(breakage.bad_data).rowcount != 1:
+                        raise SystemExit(f"'{breakage.mistake}' changed no row.")
+            else:
+                dbt(project, database, ["run", "--full-refresh", "--select", Path(breakage.file).stem])
+            done = subprocess.run([sys.executable, "-m", "security.check"], cwd=ROOT, env={**os.environ, "PGDATABASE": database},
+                                  capture_output=True, text=True)
+        finally:
+            admin.execute(sql.SQL("DROP DATABASE {} WITH (FORCE)").format(name))
+    return done.returncode != 0 and breakage.must_fail[0] in done.stderr
+
+
 def try_breakage(number, breakage, folder):
     database = f"{BASE}_proof_{number}"
     project = broken_copy(breakage, folder / str(number))
@@ -260,8 +299,10 @@ def main():
         useless, count = column_test_proofs(manifest)
         with ThreadPoolExecutor(4) as pool:
             replays = [pool.submit(try_replay_breakage, *pair, folder) for pair in enumerate(REPLAY_BREAKAGES)]
+            secured = [pool.submit(try_security_breakage, *pair, folder) for pair in enumerate(SECURITY_BREAKAGES)]
             caught = list(pool.map(lambda pair: try_breakage(*pair, folder), enumerate(BREAKAGES)))
             replays = [replay.result() for replay in replays]
+            secured = [security.result() for security in secured]
 
     generic = {node["name"] for node in manifest["nodes"].values() if node["resource_type"] == "test" and node.get("test_metadata")}
     written = {node["name"] for node in manifest["nodes"].values() if node["resource_type"] == "test"} - generic
@@ -281,6 +322,9 @@ def main():
     replay_lines = [f"| {b.mistake} | `{Path(b.file).name}` | {b.must_fail[0] if b.must_fail[0][0].isupper() else '... ' + b.must_fail[0]} |"
                     for b in REPLAY_BREAKAGES]
 
+    problems += [f"'{breakage.mistake}' did not stop the security check" for breakage, stopped in zip(SECURITY_BREAKAGES, secured) if not stopped]
+    security_lines = [f"| {b.mistake} | {'`security_user_region`' if b.bad_data else f'`{Path(b.file).name}`'} | ... {b.must_fail[0]} |" for b in SECURITY_BREAKAGES]
+
     if problems:
         raise SystemExit("Not proven:\n  " + "\n  ".join(problems))
     REPORT.write_text("\n".join([
@@ -295,11 +339,14 @@ def main():
         "## Mistakes in the monthly replay", "",
         "These only show when the data arrives in several batches. Each one was loaded in two batches, and `make replay-check` stopped:", "",
         "| Mistake | Where | What the replay answered |", "|---|---|---|", *replay_lines, "",
+        "## Mistakes in who can read what", "",
+        "These leave the data right, so no dbt test notices them. `security/check.py` signs in as each role, and stopped:", "",
+        "| Mistake | Where | What the check answered |", "|---|---|---|", *security_lines, "",
         "## Warnings", "",
         "These tests report known oddities of the source. They warn and do not stop the build. The made-up dataset contains each oddity, so each one fires there too:", "",
         *(f"- `{name}`" for name in sorted(base)), "",
     ]), encoding="utf-8")
-    print(f"{len(BREAKAGES) + len(REPLAY_BREAKAGES)} mistakes caught, {len(written) + len(unit) + len(generic)} tests seen failing. Report: {REPORT.relative_to(ROOT)}")
+    print(f"{len(BREAKAGES) + len(REPLAY_BREAKAGES) + len(SECURITY_BREAKAGES)} mistakes caught, {len(written) + len(unit) + len(generic)} tests seen failing. Report: {REPORT.relative_to(ROOT)}")
 
 
 if __name__ == "__main__":

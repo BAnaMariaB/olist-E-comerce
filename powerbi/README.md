@@ -1,6 +1,6 @@
 # Executive overview in Power BI
 
-How to rebuild the first Metabase page in Power BI Desktop on Windows. It takes seven steps. The menu names below are the English ones.
+How to rebuild the first Metabase page in Power BI Desktop on Windows. It takes seven steps, and an eighth adds access rules per region. The menu names below are the English ones.
 
 ![The page to build](target_layout.png)
 
@@ -8,7 +8,7 @@ This picture is a drawing made from the exported files, not a Power BI screensho
 
 | File | What it is for |
 |---|---|
-| `data/*.parquet` | The five tables the page needs, already cleaned and calculated by dbt |
+| `data/*.parquet` | The five tables the page needs, already cleaned and calculated by dbt, and the list of users for step 8 |
 | `measures.tmdl` | The 10 measures and 5 relationships, to paste |
 | `check.dax` | A query that compares Power BI with the reference numbers |
 | `theme.json` | Colours and fonts |
@@ -140,6 +140,39 @@ Build the first line chart completely, then copy it four times and swap the meas
 
 2. Clear the slicer. The cards must show the numbers in the picture at the top.
 3. Save, and take a screenshot of the whole page.
+
+## 8. Limit each team to its region
+
+This gives the file the same access rules as the database ([security.md](../docs/security.md)). It does not change the page.
+
+1. Copy `dim_state.parquet` and `security_user_region.parquet` into the `data` folder, replacing the old `dim_state.parquet`. Select **Home > Refresh**: `dim_state` gets a new column, `region`.
+2. Load `security_user_region.parquet` as in step 2. It has 10 rows. Do not link it to another table.
+3. Go to **Modeling > Manage roles** and select **New**. Name the role `Regional access`.
+4. Select the table `dim_state`, then **Switch to DAX editor**, and paste:
+
+   ```
+   CONTAINS(security_user_region, security_user_region[user_email], USERPRINCIPALNAME(), security_user_region[region], [region])
+   ```
+
+5. In the same role, select the table `security_user_region` and paste:
+
+   ```
+   [user_email] = USERPRINCIPALNAME()
+   ```
+
+6. Select **Save**.
+7. Go to **Modeling > View as**. Tick **Other user** and type `south@olist.example`. Tick `Regional access` too, then **OK**.
+8. The cards must now show the values below, which are those that PostgreSQL gives to the same team. Before the page is finished, a table visual with the eight measures does the same.
+
+| Other user | Revenue (GMV) | Orders | Average order value | Revenue at risk | Score | Late | Canceled | Repeat |
+|---|---|---|---|---|---|---|---|---|
+| `south@olist.example` | R$ 2,279,511 | 13,998 | R$ 162.85 | R$ 388,116 | 4.13 | 5.90% | 1.05% | 2.94% |
+| `north@olist.example` | R$ 409,725 | 1,834 | R$ 223.41 | R$ 88,861 | 3.96 | 8.57% | 0.92% | 2.75% |
+| `head.office@olist.example` | R$ 15,735,527 | 98,202 | R$ 160.24 | R$ 2,970,556 | 4.09 | 6.77% | 1.24% | 3.04% |
+
+9. Select **Stop viewing** when you are done.
+
+The relationships of step 3 carry the filter from `dim_state` to the orders and customers. Keep commas in the formulas, also on a computer with French settings.
 
 ## Good to know
 

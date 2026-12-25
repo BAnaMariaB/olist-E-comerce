@@ -16,3 +16,4 @@ One short record per significant choice. New records are added as the choice is 
 | [0010](0010-dashboards-as-code.md) | Metabase dashboards are built by a script | Accepted |
 | [0011](0011-revenue-at-risk.md) | Revenue at risk, and ranking sellers by what can be recovered | Accepted |
 | [0012](0012-synthetic-crm.md) | CRM conversions are real purchases, and channels are assigned at random | Accepted |
+| [0013](0013-power-bi-from-files.md) | Power BI reads exported files, not the database | Accepted |

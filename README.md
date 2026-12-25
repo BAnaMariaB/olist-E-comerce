@@ -1,33 +1,75 @@
 # Olist BI & CRM
 
-A BI project on real Brazilian marketplace orders: where are customers and revenue being lost, and what should be fixed first?
+A BI project on about 100,000 real orders from Olist, a Brazilian marketplace. It goes from raw files to a tested data model, dashboards and a recommendation.
 
-**Short answer:** 18.9% of revenue comes with a late delivery or a bad review. Fix deliveries to Rio de Janeiro in peak months first, then 20 sellers. The full answers are in [findings and recommendations](docs/findings.md).
+The scenario is fictional: review scores are slipping, few customers come back, and the Head of Marketplace Operations asks **"Where are we losing customers and revenue, and what should we fix first?"**
 
-![Executive overview dashboard](docs/screenshots/executive_overview.png)
+## The answer
 
-**Progress:** the project is complete on the real data, with a synthetic CRM layer on top. The Power BI page comes next.
+**18.9% of revenue, BRL 2.97 million of 15.74 million, comes from orders that arrived late or were scored 1 or 2.** I call this revenue at risk. In order of priority:
 
-**Real and synthetic data:** orders, sellers, customers and reviews are real. Campaigns, support tickets and seller deals are [invented](docs/crm_generation_assumptions.md) to show the method, and every chart that uses them says so.
+1. **Protect deliveries in peak months, starting with Rio de Janeiro.** Late orders score 2.27 on average, against 4.29 for orders on time. Rio receives 13% of deliveries but 23% of the late ones.
+2. **Coach 20 sellers.** They bring in 9.9% of revenue, but hold about half of what could be recovered from the 586 active sellers with enough orders to rank.
+3. **Keep the retention budget small and test it.** Only 3.0% of customers buy again, and nothing measured here sets them clearly apart.
+
+The [findings](docs/findings.md) answer ten business questions, each with a number and an action.
+
+![Executive overview dashboard in Metabase](docs/screenshots/executive_overview.png)
+
+**Status:** the warehouse, the five Metabase dashboards, the findings and the SQL showcase are done. The same overview is being rebuilt in Power BI: its [numbers are checked](docs/powerbi_check.md), the page itself is not finished.
+
+**Real and synthetic data:** orders, sellers, customers and reviews are real. Campaigns, support tickets and seller deals are [invented](docs/crm_generation_assumptions.md) to show the method. Every chart that uses them says so, and none of the results above do.
+
+## Architecture
+
+```mermaid
+flowchart TB
+    csv["9 Olist CSV files, loaded with Python"] --> pg
+    crm["Synthetic CRM data, generated with Python<br/>around the real orders"] --> pg
+
+    subgraph pg["PostgreSQL in Docker, modelled with dbt"]
+        raw["raw: text, as received"] --> staging["staging: renamed and cast"]
+        staging --> intermediate["intermediate: joins and KPI rules"]
+        intermediate --> marts["marts: facts and dimensions"]
+    end
+
+    marts --> metabase["Metabase<br/>5 dashboards"]
+    marts -->|Parquet export| powerbi["Power BI<br/>executive overview"]
+    marts --> sql["Findings and<br/>SQL showcase"]
+```
+
+Every rule on order status or dates is written once, in dbt. The dashboards only sum, count, average and divide, so two tools cannot disagree on what "late" means.
 
 ## Set up
 
 You need three tools:
-- [Docker Desktop](https://www.docker.com/products/docker-desktop/), which runs the Postgres database.
+- [Docker Desktop](https://www.docker.com/products/docker-desktop/), which runs Postgres and Metabase.
 - [uv](https://docs.astral.sh/uv/getting-started/installation/), which installs the right Python version and the packages. On a Mac: `brew install uv`.
 - `make`. On a Mac: `xcode-select --install`.
 
-Then, with Docker Desktop running:
+With Docker Desktop running, the last line below does everything:
 
-1. Run `make setup`. It creates the Python environment in `.venv` from `uv.lock`.
-2. Run `make download`. It fetches the nine CSV files of the [Olist dataset](https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce) into `data/raw/`.
-3. Run `make build`. It starts Postgres, loads the files, generates the synthetic CRM data, then builds and tests the data model.
-4. Run `make dashboards`. It starts Metabase and builds the five dashboards. The first time, it downloads about 850 MB and takes a few minutes.
-5. Open [localhost:3000](http://localhost:3000) and sign in with `admin@olist.example` and `olist-local-1`. The dashboards are under **Olist dashboards**.
+```
+git clone https://github.com/BAnaMariaB/olist-E-comerce.git
+cd olist-E-comerce
+make setup download build dashboards
+```
 
-Three warnings at the end of `make build` are expected: they are [known oddities in the source](docs/data_notes.md).
+Then open [localhost:3000](http://localhost:3000) and sign in with `admin@olist.example` and `olist-local-1`. This login exists only on your computer. The dashboards are under **Olist dashboards**.
 
-If port 5432 is already in use, copy `.env.example` to `.env` and change `POSTGRES_PORT`. For port 3000, change `METABASE_PORT`.
+| Step | What it does |
+|---|---|
+| `make setup` | Creates the Python environment in `.venv` from `uv.lock` |
+| `make download` | Fetches the nine CSV files (about 45 MB) from Kaggle into `data/raw/` |
+| `make build` | Starts Postgres, loads the files, generates the synthetic CRM data, then builds and tests the data model |
+| `make dashboards` | Starts Metabase and builds the five dashboards. The first time, it downloads about 850 MB |
+
+Three warnings at the end of `make build` are expected: they are [known oddities in the source](docs/data_validation.md#tests).
+
+If port 5432 or 3000 is already in use, copy `.env.example` to `.env` and change `POSTGRES_PORT` or `METABASE_PORT`.
+
+<details>
+<summary>Other commands</summary>
 
 | Command | What it does |
 |---|---|
@@ -35,45 +77,81 @@ If port 5432 is already in use, copy `.env.example` to `.env` and change `POSTGR
 | `make model` | Rebuilds and tests the dbt models, without reloading the CSVs |
 | `make check-dashboards` | Compares the dashboards with reference SQL and writes `docs/dashboard_check.md` |
 | `make docs` | Opens the dbt documentation, with every table, column and KPI |
-| `make check` | Compares the loaded data with the project brief and writes `docs/download_check.md` |
+| `make check` | Compares the loaded data with what was expected and writes `docs/download_check.md` |
 | `make test` | Tests the loader and the CRM generator on made-up data, in a separate database |
 | `make psql` | Opens a SQL prompt |
 | `make down` | Stops Postgres and Metabase, and keeps the data |
 | `make reset` | Stops both and **deletes** the loaded data and everything in Metabase |
 
-To run a tool directly, put `uv run` in front of it, for example `cd dbt && uv run dbt build --select fct_orders`. To add a package, use `uv add`.
+To run a tool directly, put `uv run` in front of it, for example `cd dbt && uv run dbt build --select fct_orders`.
 
-## Data model
-
-| Schema | What it holds |
-|---|---|
-| `raw` | The CSV files as text. Tables starting with `crm_` are synthetic |
-| `staging` | One view per file: renamed and cast |
-| `intermediate` | Joins, totals per order, and the KPI rules |
-| `marts` | What the dashboards read: `fct_orders`, `fct_order_items`, `dim_customer`, `dim_seller`, `dim_product`, `dim_date`, `dim_geography`, plus `fct_seller_orders`, `fct_category_orders` and `seller_scorecard` for ratings by seller and category. Synthetic: `dim_account`, `dim_campaign`, `fct_campaign_touches`, `fct_support_tickets`, `fct_opportunities`, `campaign_scorecard`, and the contact columns of `dim_customer` |
+</details>
 
 ## Dashboards
 
-| Page | For | Questions |
+| Page | For | Questions it answers |
 |---|---|---|
-| [Executive overview](docs/screenshots/executive_overview.png) | Head of Marketplace Operations | 1, 3, 5, 6 |
-| [Delivery performance](docs/screenshots/delivery_performance.png) | Logistics lead | 1, 2 |
-| [Category performance](docs/screenshots/category_performance.png) | Category managers | 4, 8 |
-| [Seller scorecard](docs/screenshots/seller_scorecard.png) | Seller success team | 7 |
-| [Customers & CRM, synthetic data](docs/screenshots/customers_crm.png) | CRM and marketing lead | 9, 10 |
+| [Executive overview](docs/screenshots/executive_overview.png) | Head of Marketplace Operations | Is growth coming from more orders or bigger ones? When do scores drop? |
+| [Delivery performance](docs/screenshots/delivery_performance.png) | Logistics lead | Which states are late, and on which leg? |
+| [Category performance](docs/screenshots/category_performance.png) | Category managers | Which categories earn, and which disappoint? |
+| [Seller scorecard](docs/screenshots/seller_scorecard.png) | Seller success team | Which 20 sellers should be coached first? |
+| [Customers & CRM, synthetic data](docs/screenshots/customers_crm.png) | CRM and marketing lead | Which channel converts best? Do late support answers matter? |
 
-They are described in `metabase/dashboards.py`, and `make dashboards` rebuilds them. Changes made to these five in Metabase are overwritten, so copy one if you want to experiment.
+| Delivery performance | Seller scorecard |
+|---|---|
+| ![Delivery performance dashboard](docs/screenshots/delivery_performance.png) | ![Seller scorecard dashboard](docs/screenshots/seller_scorecard.png) |
 
-## Data licence
+The dashboards are code, in `metabase/dashboards.py`. Running `make dashboards` again overwrites changes made to them in Metabase, so copy one to experiment.
 
-Kaggle lists the Olist dataset under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/): credit Olist, no commercial use, share adaptations under the same licence. The files are not stored in this repository.
+## Data model
+
+Products and sellers belong to an item; delivery, reviews and payments belong to the whole order. Two fact tables keep them apart, so an order with five items does not count its review five times.
+
+| Tables in `marts` | One row per |
+|---|---|
+| `fct_orders` | Order: status, delivery, review, payment, revenue |
+| `fct_order_items` | Item: price, freight, product, seller |
+| `fct_seller_orders`, `fct_category_orders` | Order and seller, or order and category, for ratings |
+| `seller_scorecard` | Seller, with what could be recovered |
+| `dim_customer`, `dim_seller`, `dim_product`, `dim_date`, `dim_geography` | Customer, seller, product, day, zip code |
+| Synthetic: `fct_campaign_touches`, `fct_support_tickets`, `fct_opportunities`, `campaign_scorecard`, `dim_account`, `dim_campaign` | Touch, ticket, deal, campaign, account, campaign |
+
+## Can the numbers be trusted?
+
+- **Revenue matches the raw files to the cent:** BRL 15,735,527.03, tested at every build.
+- **283 dbt tests:** 280 pass and 3 give a warning, each [explained](docs/data_validation.md#tests). Errors were also put in on purpose, to check that the tests catch them.
+- **The BI tools match reference SQL** that does not read the marts: [26 of 26 values in Metabase](docs/dashboard_check.md) and [24 of 24 in Power BI](docs/powerbi_check.md).
+
+## Known limits
+
+- **No profit or margin.** Olist publishes no costs. Revenue here is what customers paid for items and freight, not Olist's own income.
+- **No web traffic**, so nothing on visitors or abandoned baskets. Forecasting and real-time refresh are out of scope.
+- **The data shows what goes together, not what causes what.** Revenue at risk is not lost revenue either: these orders were paid.
+- **An order with several sellers counts against each of them**, because the data does not say who caused the problem.
+- **The CRM results say nothing about Olist.** They come from invented data.
+- **The data is a fixed export, from 2016 to 2018.** Trend charts run from January 2017 to August 2018, because the other months hold too few orders.
+- **It runs on one computer.** PostgreSQL in Docker keeps it free to rebuild, but it does not show work with a cloud warehouse.
+
+## What I would change next
+
+1. **Replay the data month by month**, with incremental models, to show that the results hold when orders change.
+2. **Keep the history of seller accounts**, to know who managed a seller at the time of a sale.
+3. **Run the build and the tests on every pull request** with GitHub Actions.
+4. **Explain the gap between items and payments**, which give two slightly different revenue figures.
 
 ## Documents
 
-- [Findings and recommendations](docs/findings.md), with the queries in `dbt/analyses`
-- [How the synthetic CRM data is made](docs/crm_generation_assumptions.md)
-- [Business requirements](docs/business_requirements.md)
-- [What the data check found](docs/data_notes.md), with the [full output](docs/download_check.md)
-- [Data validation](docs/data_validation.md): row counts, revenue reconciliation and KPI values
-- [Dashboard check](docs/dashboard_check.md): every dashboard KPI against reference SQL
-- [Decision log](docs/decisions/README.md)
+| Document | What it covers |
+|---|---|
+| [Business requirements](docs/business_requirements.md) | Stakeholders, KPI definitions, scope, and the assumptions made |
+| [Findings and recommendations](docs/findings.md) | One finding, one number and one action per question, with the queries in [dbt/analyses](dbt/analyses) |
+| [SQL showcase](sql_showcase/README.md) | Ten annotated queries: window functions, cohorts, gaps and islands |
+| [Data notes](docs/data_notes.md) | What is odd in the source, and how the model handles it |
+| [Data validation](docs/data_validation.md) | Row counts, revenue reconciliation, KPI values and tests |
+| [Decision log](docs/decisions/README.md) | 13 choices, each with the alternatives rejected |
+| [Synthetic CRM data](docs/crm_generation_assumptions.md) | Every rule and rate behind the invented data |
+| [Power BI guide](powerbi/README.md) | How to rebuild the executive overview in Power BI Desktop |
+
+## Data licence
+
+Kaggle lists the [Olist dataset](https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce) under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/): credit Olist, no commercial use, share adaptations under the same licence. `make download` fetches the files from Kaggle.

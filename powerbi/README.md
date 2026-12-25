@@ -65,7 +65,7 @@ If **Apply** fails, the usual cause is a table name that differs from step 2. Th
 |---|---|---|---|
 | Revenue (GMV) | `fct_orders` | `SUM(fct_orders[revenue])` | `R$ 0` |
 | Orders | `fct_orders` | `SUM(fct_orders[is_revenue_status])` | whole number |
-| Average order value | `fct_orders` | `DIVIDE([Revenue (GMV)], [Orders])` | `R$ 0.00` |
+| Average order value | `fct_orders` | `DIVIDE(SUM(fct_orders[revenue]), SUM(fct_orders[is_revenue_status]))` | `R$ 0.00` |
 | Average review score | `fct_orders` | `AVERAGE(fct_orders[review_score])` | 2 decimals |
 | Late-delivery rate | `fct_orders` | `DIVIDE(SUM(fct_orders[is_late]), SUM(fct_orders[is_delivered_with_dates]))` | %, 2 decimals |
 | Cancellation rate | `fct_orders` | `DIVIDE(SUM(fct_orders[is_canceled]), COUNTROWS(fct_orders))` | %, 2 decimals |

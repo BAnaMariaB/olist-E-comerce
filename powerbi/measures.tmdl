@@ -11,7 +11,7 @@ createOrReplace
 			formatString: #,0
 
 		/// Revenue divided by orders.
-		measure 'Average order value' = DIVIDE([Revenue (GMV)], [Orders])
+		measure 'Average order value' = DIVIDE(SUM(fct_orders[revenue]), SUM(fct_orders[is_revenue_status]))
 			formatString: \R$ #,0.00
 
 		/// Mean of the latest review of each order, from 1 to 5.

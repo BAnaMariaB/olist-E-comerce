@@ -20,14 +20,17 @@ select
     orders.has_delivery_legs,
     (reviews.order_id is not null)::integer as has_review,
 
-    case when orders.is_delivered = 1
-        then {{ days_between('orders.purchased_at', 'orders.delivered_at') }}
+    case
+        when orders.is_delivered = 1
+            then {{ days_between('orders.purchased_at', 'orders.delivered_at') }}
     end as delivery_days,
-    case when orders.has_delivery_legs = 1
-        then {{ days_between('orders.purchased_at', 'orders.handed_to_carrier_at') }}
+    case
+        when orders.has_delivery_legs = 1
+            then {{ days_between('orders.purchased_at', 'orders.handed_to_carrier_at') }}
     end as seller_leg_days,
-    case when orders.has_delivery_legs = 1
-        then {{ days_between('orders.handed_to_carrier_at', 'orders.delivered_at') }}
+    case
+        when orders.has_delivery_legs = 1
+            then {{ days_between('orders.handed_to_carrier_at', 'orders.delivered_at') }}
     end as carrier_leg_days,
 
     reviews.review_score,
@@ -35,8 +38,9 @@ select
     coalesce(items.item_count, 0) as item_count,
     coalesce(items.seller_count, 0) as seller_count,
     coalesce(items.items_price + items.items_freight, 0) as item_total,
-    case when orders.is_revenue_status = 1
-        then coalesce(items.items_price + items.items_freight, 0)
+    case
+        when orders.is_revenue_status = 1
+            then coalesce(items.items_price + items.items_freight, 0)
         else 0
     end as revenue,
 

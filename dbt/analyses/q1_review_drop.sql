@@ -6,7 +6,7 @@ with main_item as (
     select distinct on (items.order_id) items.order_id, items.seller_id, products.category
     from {{ ref('fct_order_items') }} as items
     inner join {{ ref('dim_product') }} as products using (product_id)
-    order by items.order_id, items.price desc, items.order_item_number
+    order by items.order_id asc, items.price desc, items.order_item_number asc
 ),
 
 reviewed as (
@@ -49,8 +49,15 @@ compared as (
         (coalesce(low.score, other.score) + coalesce(other.score, low.score)) / 2 as middle_score,
         (coalesce(low.share, 0) + coalesce(other.share, 0)) / 2 as middle_share,
         coalesce(low.score, other.score) - coalesce(other.score, low.score) as score_change
-    from (select * from scored where is_low_month) as low
-    full join (select * from scored where not is_low_month) as other using (explanation, member)
+    from (
+        select * from scored
+        where is_low_month
+    ) as low
+    full join (
+        select * from scored
+        where not is_low_month
+    ) as other
+        using (explanation, member)
 )
 
 select
@@ -58,8 +65,10 @@ select
     round(sum(share_change * middle_score), 3) as from_mix,
     round(sum(score_change * middle_share), 3) as from_scores_within_groups,
     round(sum(share_change * middle_score + score_change * middle_share), 3) as total_gap,
-    round(100 * sum(share_change * middle_score)
-        / sum(share_change * middle_score + score_change * middle_share), 1) as mix_percent
+    round(
+        100 * sum(share_change * middle_score)
+        / sum(share_change * middle_score + score_change * middle_share), 1
+    ) as mix_percent
 from compared
 group by explanation
 order by from_mix

@@ -1,0 +1,48 @@
+# Proof that the tests can fail
+
+Written by `make prove`, on throwaway copies of a small made-up dataset. It stops with an error if one test was never seen failing.
+
+- **15 tests on business rules and 14 unit tests:** each one failed at least once below, or gives a warning on oddities put in the dataset on purpose.
+- **260 column tests** (14 accepted_values, 166 not_null, 36 relationships, 44 unique): each one passed on a good copy of its table, then failed after one value was made wrong.
+
+## Mistakes put in on purpose
+
+| Mistake | Where | Caught by | Other rule or unit tests that also failed |
+|---|---|---|---|
+| `approved` is left out of the revenue statuses | `int_orders.sql` | `order_flags_follow_status_and_dates`, `revenue_matches_raw` | 2 |
+| Late compares times instead of days | `int_orders.sql` | `order_flags_follow_status_and_dates` |  |
+| The delivery days of an undelivered order become 0 | `fct_orders.sql` | `order_revenue_and_delivery_days` |  |
+| The first review is kept instead of the latest | `int_order_latest_review.sql` | `latest_review_wins_and_ties_go_to_the_later_answer` |  |
+| A score of 3 counts as a bad experience | `fct_orders.sql` | `at_risk_needs_a_counted_order_and_a_bad_experience` |  |
+| Canceled orders count as purchases | `int_customer_purchases.sql` | `canceled_orders_are_not_purchases` |  |
+| One order is enough to be a repeat customer | `dim_customer.sql` | `repeat_customers_need_two_counted_orders` |  |
+| The freight ratio divides by price plus freight | `fct_order_items.sql` | `freight_ratio_and_item_revenue` |  |
+| Payments are joined without adding them up per order | `int_order_payment_totals.sql` | `each_order_has_one_payment_row`, `joins_keep_every_row`, `revenue_matches_raw` |  |
+| Only the largest payment of an order is kept | `int_order_payment_totals.sql` | `each_order_has_one_payment_row`, `payments_match_raw` |  |
+| Only the dearest item of an order is kept | `int_order_item_totals.sql` | `order_revenue_matches_its_items`, `revenue_matches_raw` | 1 |
+| The geolocation file is joined without removing its repeated zip codes | `int_zip_places.sql` | `each_zip_prefix_has_one_place`, `joins_keep_every_row` |  |
+| Points outside Brazil are kept | `int_zip_coordinates.sql` | `points_outside_brazil_do_not_move_a_zip_prefix` |  |
+| Products without a category are dropped | `fct_category_orders.sql` | `seller_and_category_revenue_matches_orders`, `joins_keep_every_row` |  |
+| Handing over exactly at the limit counts as late | `fct_seller_orders.sql` | `sellers_share_the_outcome_but_not_the_revenue` |  |
+| Sellers who left are ranked | `seller_scorecard.sql` | `priority_rank_skips_small_and_inactive_sellers` |  |
+| Closing a ticket exactly at the limit is a breach | `fct_support_tickets.sql` | `sla_breach_and_return_window` |  |
+| Customers count as at risk after 90 days | `dim_customer.sql` | `at_risk_customers_are_away_and_unhappy` |  |
+| Touches that nobody opened are dropped | `fct_campaign_touches.sql` | `crm_marts_keep_every_raw_row` |  |
+| A mart column is renamed | `fct_orders.sql` | `contract on fct_orders` |  |
+| A mart column changes type | `dim_seller.sql` | `contract on dim_seller` |  |
+| A touch is marked as converted without a purchase | raw data | `crm_conversions_are_real_purchases` |  |
+| A contact who received campaigns has not accepted marketing | raw data | `crm_touches_need_consent_and_a_first_purchase` |  |
+| A ticket opens before its order | raw data | `crm_tickets_follow_their_order` |  |
+| An open deal has a close date | raw data | `crm_open_deals_need_an_active_seller` |  |
+| An account starts after its first sale | raw data | `crm_accounts_match_seller_activity` | 1 |
+
+A contract is the list of columns and types that each mart promises. It stops the build before any test runs.
+
+## Warnings
+
+These tests report known oddities of the source. They warn and do not stop the build. The made-up dataset contains each oddity, so each one fires there too:
+
+- `warn_carrier_date_out_of_order`
+- `warn_counted_order_without_items`
+- `warn_delivered_without_delivery_date`
+- `warn_payments_differ_from_items`

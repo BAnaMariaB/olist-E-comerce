@@ -1,5 +1,7 @@
 # Olist BI & CRM
 
+[![CI](https://github.com/BAnaMariaB/olist-E-comerce/actions/workflows/ci.yml/badge.svg)](https://github.com/BAnaMariaB/olist-E-comerce/actions/workflows/ci.yml)
+
 A BI project on about 100,000 real orders from Olist, a Brazilian marketplace. It goes from raw files to a tested data model, dashboards and a recommendation.
 
 The scenario is fictional: review scores are slipping, few customers come back, and the Head of Marketplace Operations asks **"Where are we losing customers and revenue, and what should we fix first?"**
@@ -64,7 +66,7 @@ Then open [localhost:3000](http://localhost:3000) and sign in with `admin@olist.
 | `make build` | Starts Postgres, loads the files, generates the synthetic CRM data, then builds and tests the data model |
 | `make dashboards` | Starts Metabase and builds the five dashboards. The first time, it downloads about 850 MB |
 
-Three warnings at the end of `make build` are expected: they are [known oddities in the source](docs/data_validation.md#tests).
+Four warnings at the end of `make build` are expected: they are [known oddities in the source](docs/data_validation.md#tests).
 
 If port 5432 or 3000 is already in use, copy `.env.example` to `.env` and change `POSTGRES_PORT` or `METABASE_PORT`.
 
@@ -75,10 +77,12 @@ If port 5432 or 3000 is already in use, copy `.env.example` to `.env` and change
 |---|---|
 | `make crm` | Generates the synthetic CRM data again and loads it |
 | `make model` | Rebuilds and tests the dbt models, without reloading the CSVs |
-| `make check-dashboards` | Compares the dashboards with reference SQL and writes `docs/dashboard_check.md` |
+| `make check-dashboards` | Compares Metabase, Power BI and reference SQL, and writes `docs/dashboard_check.md` and `docs/kpi_reconciliation.md` |
 | `make docs` | Opens the dbt documentation, with every table, column and KPI |
 | `make check` | Compares the loaded data with what was expected and writes `docs/download_check.md` |
 | `make test` | Tests the loader and the CRM generator on made-up data, in a separate database |
+| `make ci` | Runs the same checks as GitHub, on made-up data in a separate database |
+| `make prove` | Does the same, then breaks the project on purpose to check that every test can fail. Takes a few minutes |
 | `make psql` | Opens a SQL prompt |
 | `make down` | Stops Postgres and Metabase, and keeps the data |
 | `make reset` | Stops both and **deletes** the loaded data and everything in Metabase |
@@ -119,8 +123,11 @@ Products and sellers belong to an item; delivery, reviews and payments belong to
 ## Can the numbers be trusted?
 
 - **Revenue matches the raw files to the cent:** BRL 15,735,527.03, tested at every build.
-- **283 dbt tests:** 280 pass and 3 give a warning, each [explained](docs/data_validation.md#tests). Errors were also put in on purpose, to check that the tests catch them.
-- **The BI tools match reference SQL** that does not read the marts: [26 of 26 values in Metabase](docs/dashboard_check.md) and [24 of 24 in Power BI](docs/powerbi_check.md).
+- **The BI tools agree:** [8 KPIs in Metabase, Power BI and reference SQL](docs/kpi_reconciliation.md) that does not read the marts, 24 of 24 values equal.
+- **289 dbt tests:** 285 pass and 4 give a warning, each [explained](docs/data_validation.md#tests).
+- **Every test can fail:** a script [breaks the project in 26 ways](docs/test_proof.md) and checks that each test reacts. [One mistake in detail](docs/test_failure.md): one deleted `distinct on` would have turned BRL 15.7 million into 39.5 million.
+- **Every pull request is checked** on GitHub: SQL style, the full build on made-up data, and the proof above.
+- **Two revenue figures, one explanation:** payments show BRL 273,345 more than items, and [99% of the gap](docs/kpi_reconciliation.md#2-items-or-payments-which-revenue-is-right) is canceled or unavailable orders.
 
 ## Known limits
 
@@ -136,8 +143,8 @@ Products and sellers belong to an item; delivery, reviews and payments belong to
 
 1. **Replay the data month by month**, with incremental models, to show that the results hold when orders change.
 2. **Keep the history of seller accounts**, to know who managed a seller at the time of a sale.
-3. **Run the build and the tests on every pull request** with GitHub Actions.
-4. **Explain the gap between items and payments**, which give two slightly different revenue figures.
+3. **Speed up the slowest dashboard queries**, with query plans before and after.
+4. **Limit each regional team to its own region**, with row-level security in PostgreSQL.
 
 ## Documents
 
@@ -148,7 +155,9 @@ Products and sellers belong to an item; delivery, reviews and payments belong to
 | [SQL showcase](sql_showcase/README.md) | Ten annotated queries: window functions, cohorts, gaps and islands |
 | [Data notes](docs/data_notes.md) | What is odd in the source, and how the model handles it |
 | [Data validation](docs/data_validation.md) | Row counts, revenue reconciliation, KPI values and tests |
-| [Decision log](docs/decisions/README.md) | 13 choices, each with the alternatives rejected |
+| [KPI reconciliation](docs/kpi_reconciliation.md) | The same KPIs in three tools, and why items and payments differ |
+| [Every question and measure](docs/metric_inventory.md) | What each chart calculates, with no business rule in it |
+| [Decision log](docs/decisions/README.md) | 15 choices, each with the alternatives rejected |
 | [Synthetic CRM data](docs/crm_generation_assumptions.md) | Every rule and rate behind the invented data |
 | [Power BI guide](powerbi/README.md) | How to rebuild the executive overview in Power BI Desktop |
 

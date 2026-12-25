@@ -6,173 +6,304 @@ models:
     description: Synthetic. One row per seller account, with its current tier and owner (Type 1).
     columns:
       - name: account_id
+        data_type: text
         description: Primary key.
         data_tests: [unique, not_null]
       - name: seller_id
+        data_type: text
         description: Joins to `dim_seller`.
         data_tests:
           - unique
           - not_null
           - relationships:
               arguments: {to: ref('dim_seller'), field: seller_id}
+      - name: seller_code
+        data_type: text
+        description: First 8 characters of the seller id, for display.
+      - name: seller_state
+        data_type: text
+        description: State of the seller.
       - name: tier
+        data_type: text
         description: "From the seller's revenue over the last 90 days: gold from BRL 5,000, silver from BRL 1,000, bronze below."
         data_tests: [not_null]
+      - name: account_manager
+        data_type: text
+        description: Current owner of the account.
+      - name: status
+        data_type: text
+        description: active or inactive.
       - name: is_active
+        data_type: integer
         description: 1 when the seller sold something in the last 180 days of the data.
         data_tests: [not_null]
+      - name: onboarding_date
+        data_type: date
+        description: Start of the account, before the first sale.
       - name: updated_at
+        data_type: date
         description: End of the data. The advanced tier will make it change over time.
+
 
   - name: dim_campaign
     description: Synthetic. One row per campaign.
     columns:
       - name: campaign_id
+        data_type: text
         description: Primary key.
         data_tests: [unique, not_null]
+      - name: campaign_name
+        data_type: text
+        description: Wave and channel.
       - name: channel
+        data_type: text
         description: email, SMS or paid social.
         data_tests: [not_null]
+      - name: start_date
+        data_type: date
+        description: First day of the campaign.
+      - name: end_date
+        data_type: date
+        description: The campaign stops at the start of this day.
       - name: budget_brl
+        data_type: numeric(12, 2)
         description: Belongs to the campaign. Never sum it after a join to touches.
         data_tests: [not_null]
+
 
   - name: fct_campaign_touches
     description: Synthetic. One row per contact in each campaign.
     columns:
       - name: touch_id
+        data_type: text
         description: Primary key.
         data_tests: [unique, not_null]
       - name: campaign_id
+        data_type: text
         description: Joins to `dim_campaign`.
         data_tests:
           - not_null
           - relationships:
               arguments: {to: ref('dim_campaign'), field: campaign_id}
       - name: customer_unique_id
+        data_type: text
         description: Joins to `dim_customer`.
         data_tests:
           - not_null
           - relationships:
               arguments: {to: ref('dim_customer'), field: customer_unique_id}
       - name: sent_date
+        data_type: date
         description: Joins to `dim_date`.
         data_tests:
           - not_null
           - relationships:
               arguments: {to: ref('dim_date'), field: date_day}
+      - name: sent_at
+        data_type: timestamp
+        description: Moment the touch was sent.
       - name: is_opened
+        data_type: integer
         description: "KPI: Open rate = sum of this column / number of rows."
         data_tests: [not_null]
       - name: is_clicked
+        data_type: integer
         description: "KPI: Click rate = sum of this column / number of rows."
         data_tests: [not_null]
       - name: is_converted
+        data_type: integer
         description: "1 when the person bought again after the touch and before the campaign's end date. KPI: Conversion rate = sum of this column / number of rows."
         data_tests: [not_null]
+
 
   - name: campaign_scorecard
     description: Synthetic. One row per campaign, with results and budget side by side.
     columns:
       - name: campaign_id
+        data_type: text
         description: Primary key.
         data_tests:
           - unique
           - not_null
           - relationships:
               arguments: {to: ref('dim_campaign'), field: campaign_id}
+      - name: campaign_name
+        data_type: text
+        description: Wave and channel.
+      - name: channel
+        data_type: text
+        description: email, SMS or paid social.
+      - name: start_date
+        data_type: date
+        description: First day of the campaign.
+      - name: end_date
+        data_type: date
+        description: The campaign stops at the start of this day.
+      - name: touches
+        data_type: bigint
+        description: Contacts reached.
+      - name: opens
+        data_type: bigint
+        description: Touches opened.
+      - name: clicks
+        data_type: bigint
+        description: Touches clicked.
       - name: conversions
+        data_type: bigint
         description: Touches followed by a purchase before the end date.
         data_tests: [not_null]
+      - name: budget_brl
+        data_type: numeric(12, 2)
+        description: Budget of the campaign in BRL.
       - name: budget_thousand_brl
+        data_type: numeric(12, 5)
         description: "KPI: Conversions per BRL 1,000 = sum of `conversions` / sum of this column."
         data_tests: [not_null]
+
 
   - name: fct_support_tickets
     description: Synthetic. One row per support ticket.
     columns:
       - name: ticket_id
+        data_type: text
         description: Primary key.
         data_tests: [unique, not_null]
       - name: order_id
+        data_type: text
         description: Joins to `fct_orders`.
         data_tests:
           - not_null
           - relationships:
               arguments: {to: ref('fct_orders'), field: order_id}
       - name: customer_unique_id
+        data_type: text
         description: Joins to `dim_customer`.
         data_tests:
           - not_null
           - relationships:
               arguments: {to: ref('dim_customer'), field: customer_unique_id}
       - name: opened_date
+        data_type: date
         description: Joins to `dim_date`.
         data_tests:
           - not_null
           - relationships:
               arguments: {to: ref('dim_date'), field: date_day}
       - name: delivery_state
+        data_type: text
         description: State of the delivery address of the order.
         data_tests: [not_null]
+      - name: category
+        data_type: text
+        description: delivery, product or payment.
+      - name: resolution_status
+        data_type: text
+        description: open, resolved or unresolved.
+      - name: opened_at
+        data_type: timestamp
+        description: Moment the ticket was opened.
+      - name: closed_at
+        data_type: timestamp
+        description: Moment the ticket was closed. Empty while it is open.
+      - name: sla_hours
+        data_type: integer
+        description: Time limit in hours.
+      - name: sla_deadline_at
+        data_type: timestamp
+        description: Opening time plus the time limit.
+      - name: hours_to_close
+        data_type: numeric(10, 2)
+        description: Hours from opening to closing.
       - name: is_closed
+        data_type: integer
         description: 1 when the ticket is closed. Denominator of the SLA breach rate.
         data_tests: [not_null]
       - name: is_sla_breached
+        data_type: integer
         description: "1 when closing took longer than `sla_hours`. KPI: SLA breach rate = sum of this column / sum of `is_closed`."
         data_tests: [not_null]
       - name: is_open_past_deadline
+        data_type: integer
         description: 1 when the ticket is still open and its deadline has passed. Not part of the breach rate, which needs a closing date.
         data_tests: [not_null]
       - name: sla_outcome
+        data_type: text
         description: The same flags as text, for charts.
         data_tests:
           - not_null
           - accepted_values:
               arguments: {values: [closed in time, closed late, still open]}
       - name: is_followed_180_days
+        data_type: integer
         description: 1 when the ticket is closed and the data covers the 180 days after its deadline. Denominator of the return rate.
         data_tests: [not_null]
       - name: has_bought_again
+        data_type: integer
         description: "1 when the customer bought again within 180 days after the deadline. KPI: Return rate = sum of this column / sum of `is_followed_180_days`."
         data_tests: [not_null]
+
 
   - name: fct_opportunities
     description: Synthetic. One row per deal with a seller.
     columns:
       - name: opportunity_id
+        data_type: text
         description: Primary key.
         data_tests: [unique, not_null]
       - name: account_id
+        data_type: text
         description: Joins to `dim_account`.
         data_tests:
           - not_null
           - relationships:
               arguments: {to: ref('dim_account'), field: account_id}
+      - name: seller_id
+        data_type: text
+        description: Joins to `dim_seller`.
+      - name: tier
+        data_type: text
+        description: Current tier of the seller, not the tier when the deal was made.
+        data_tests: [not_null]
+      - name: owner
+        data_type: text
+        description: Account manager who made the deal.
+      - name: stage
+        data_type: text
+        description: prospect, proposal, won or lost.
       - name: created_date
+        data_type: date
         description: Joins to `dim_date`.
         data_tests:
           - not_null
           - relationships:
               arguments: {to: ref('dim_date'), field: date_day}
-      - name: tier
-        description: Current tier of the seller, not the tier when the deal was made.
-        data_tests: [not_null]
+      - name: close_date
+        data_type: date
+        description: Day the deal was won or lost. Empty while it is open.
+      - name: amount_brl
+        data_type: numeric(12, 2)
+        description: Amount of the deal in BRL.
       - name: has_proposal
+        data_type: integer
         description: "1 when the deal reached the proposal stage. KPI: Proposal rate = sum of this column / number of rows."
         data_tests: [not_null]
       - name: is_decided
+        data_type: integer
         description: 1 when the deal is won or lost. Denominator of the win rate.
         data_tests: [not_null]
       - name: is_won
+        data_type: integer
         description: "KPI: Win rate = sum of this column / sum of `is_decided`."
         data_tests: [not_null]
       - name: won_amount_brl
+        data_type: numeric(12, 2)
         description: "KPI: Average deal size = sum of this column / sum of `is_won`."
         data_tests: [not_null]
       - name: open_amount_brl
+        data_type: numeric(12, 2)
         description: Amount of deals not decided yet, 0 otherwise.
         data_tests: [not_null]
+
 
 unit_tests:
   - name: sla_breach_and_return_window

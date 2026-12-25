@@ -53,27 +53,30 @@ The freight ratio is an average of item ratios, as the KPI is defined. Total fre
 
 ## Tests
 
-`dbt build` runs 283 tests: 274 on the data and 9 on the logic, using small made-up rows. 280 pass and 3 give a warning. The `TOTAL=323` that dbt prints also counts the 40 tables, views and seed it builds.
+`dbt build` runs 289 tests: 275 on the data and 14 on the logic, using small made-up rows. 285 pass and 4 give a warning. The `TOTAL=335` that dbt prints also counts the 40 tables, views and seed it builds, and the 6 dashboards it knows about.
+
+A test that finds broken logic stops the build. A test that finds a known oddity of the source only warns:
 
 | Warning | Orders | Why it is accepted |
 |---|---|---|
+| `warn_payments_differ_from_items` | 260 | The customer paid more or less than price plus freight, mostly in installments. [Explained here](kpi_reconciliation.md#2-items-or-payments-which-revenue-is-right) |
 | `warn_carrier_date_out_of_order` | 188 | The source has the carrier date before the purchase or after the delivery. The two delivery legs stay empty |
 | `warn_delivered_without_delivery_date` | 8 | The source has no delivery date. Left out of delivery time and the late rate |
 | `warn_counted_order_without_items` | 3 | The source has no items. Counted as orders, with no revenue |
 
-To check that the tests can fail, three errors were put into copies of the project:
+Each KPI rule has a unit test on its difficult cases:
 
-| Error introduced | Tests that failed |
-|---|---|
-| `approved` removed from the revenue statuses | Revenue against raw, order flags |
-| Payments joined without summing them per order first | Revenue against raw, row counts, unique `order_id`, order revenue unit test |
-| Late flag applied to canceled orders | Order flags |
+| KPI | Unit test | Difficult cases |
+|---|---|---|
+| Revenue, orders | `order_flags_follow_status_and_dates`, `order_revenue_and_delivery_days`, `freight_ratio_and_item_revenue` | All eight statuses, orders without items |
+| Average order value | The same three: it is revenue divided by orders | |
+| Late-delivery rate | `order_flags_follow_status_and_dates` | Delivered during the promised day, one minute after it, without a date, canceled but dated |
+| Delivery time | `order_revenue_and_delivery_days` | A missing date never becomes zero days |
+| Average review score | `latest_review_wins_and_ties_go_to_the_later_answer` | Several reviews, two on the same day |
+| Repeat-purchase rate | `repeat_customers_need_two_counted_orders`, `canceled_orders_are_not_purchases` | A second order that was canceled |
+| Freight ratio | `freight_ratio_and_item_revenue` | A price of zero |
+| Cancellation rate | `order_flags_follow_status_and_dates` | `unavailable` counts, `created` does not |
 
-Four errors were also put into the raw CRM data, one row each. Each one was caught by the test written for it:
+**Can the tests fail?** `make prove` breaks the project on purpose and checks that every one of the 289 tests reacts: [test_proof.md](test_proof.md). [test_failure.md](test_failure.md) follows one mistake from start to finish.
 
-| Error introduced | Test that failed |
-|---|---|
-| A touch marked as converted without a purchase | `crm_conversions_are_real_purchases` |
-| Consent removed from a contact who received campaigns | `crm_touches_need_consent_and_a_first_purchase` |
-| A ticket opened before its order | `crm_tickets_follow_their_order` |
-| An inactive seller with an open deal | `crm_open_deals_need_an_active_seller` |
+**Left out on purpose:** freshness tests. They check that new data keeps arriving, and this export has not changed since 2021, so they would always fail or have to be set never to.

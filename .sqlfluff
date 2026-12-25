@@ -1,0 +1,23 @@
+[sqlfluff]
+dialect = postgres
+templater = dbt
+max_line_length = 130
+# Rules left out on purpose:
+#   ST07 forbids USING, which this project prefers because it avoids repeating key columns.
+#   RF02 then complains about the columns that USING merges.
+#   ST05 forbids any subquery, and ST09 dictates the order of the two sides of a join.
+#   ST06 wants plain columns before calculated ones; here related columns stay together.
+#   RF04 forbids names such as `state` and `month`, which are the clearest ones for this data.
+#   AM04 forbids `select *`, used where a model adds columns to everything before it.
+#   LT09 puts every selected column on its own line, even in `select order_id, revenue`.
+#   AL03 wants a name for every calculated column, also in the later parts of a union.
+#   ST11 forbids a join that only filters rows, and misses columns used through USING.
+exclude_rules = AL03, AM04, LT09, RF02, RF04, ST05, ST06, ST07, ST09, ST11
+
+[sqlfluff:templater:dbt]
+project_dir = dbt
+profiles_dir = dbt
+
+[sqlfluff:indentation]
+# Allows `where first_condition` followed by an indented `and second_condition`.
+implicit_indents = allow

@@ -7,132 +7,214 @@ models:
       delivery, review, payment and order revenue.
     columns:
       - name: order_id
+        data_type: text
         description: Primary key.
         data_tests: [unique, not_null]
       - name: customer_unique_id
+        data_type: text
         description: The person who ordered. Joins to `dim_customer`.
         data_tests:
           - not_null
           - relationships:
               arguments: {to: ref('dim_customer'), field: customer_unique_id}
       - name: purchase_date
+        data_type: date
         description: Joins to `dim_date`.
         data_tests:
           - not_null
           - relationships:
               arguments: {to: ref('dim_date'), field: date_day}
       - name: delivery_zip_code_prefix
+        data_type: text
         description: Delivery location of this order, not the customer's latest one. Joins to `dim_geography`.
         data_tests:
           - not_null
           - relationships:
               arguments: {to: ref('dim_geography'), field: zip_code_prefix}
+      - name: delivery_city
+        data_type: text
+        description: City of the delivery address.
       - name: delivery_state
+        data_type: text
         description: State of the delivery address, taken from the order's own customer row.
         data_tests: [not_null]
       - name: order_status
+        data_type: text
         description: Status at the time of the export.
+      - name: purchased_at
+        data_type: timestamp
+        description: Moment of the purchase.
+      - name: approved_at
+        data_type: timestamp
+        description: Moment the payment was approved. Can be empty.
+      - name: handed_to_carrier_at
+        data_type: timestamp
+        description: Moment the parcel reached the carrier. Empty when it has not.
+      - name: delivered_at
+        data_type: timestamp
+        description: Moment the customer received the order. Empty when not delivered, and for 8 delivered orders.
+      - name: estimated_delivery_at
+        data_type: timestamp
+        description: The date promised to the customer, always midnight.
       - name: is_revenue_status
+        data_type: integer
         description: "1 when the status counts as revenue: delivered, shipped, invoiced, processing or approved. KPI: Orders = sum of this column."
         data_tests: [not_null]
       - name: is_canceled
+        data_type: integer
         description: "1 when the status is canceled or unavailable. KPI: Cancellation rate = sum of this column / number of rows."
         data_tests: [not_null]
       - name: is_delivered_with_dates
+        data_type: integer
         description: 1 when the order is delivered and has both a delivery and an estimated date. Denominator of the late-delivery rate.
         data_tests: [not_null]
       - name: is_late
+        data_type: integer
         description: "1 when a delivered order arrived on a later day than its estimated date. Arriving during that day is on time. KPI: Late-delivery rate = sum of this column / sum of `is_delivered_with_dates`."
         data_tests: [not_null]
       - name: has_delivery_legs
+        data_type: integer
         description: 1 when the carrier date falls between purchase and delivery, so both legs can be measured.
         data_tests: [not_null]
       - name: has_review
+        data_type: integer
         description: 1 when the order has a review. Show it as the base size of the average score.
         data_tests: [not_null]
       - name: delivery_days
+        data_type: numeric(8, 2)
         description: "Days from purchase to delivery, delivered orders only, empty otherwise. KPI: Delivery time = average of this column."
       - name: seller_leg_days
+        data_type: numeric(8, 2)
         description: Days from purchase to the carrier. Empty when `has_delivery_legs` is 0.
       - name: carrier_leg_days
+        data_type: numeric(8, 2)
         description: Days from the carrier to the customer. Empty when `has_delivery_legs` is 0.
       - name: review_score
+        data_type: integer
         description: "Score from 1 to 5 of the order's latest review. KPI: Average review score = average of this column."
+      - name: item_count
+        data_type: bigint
+        description: Items in the order. 0 when the source has none.
+      - name: seller_count
+        data_type: bigint
+        description: Different sellers in the order.
       - name: item_total
+        data_type: numeric(12, 2)
         description: Price plus freight over the order's items, whatever its status. In BRL.
       - name: revenue
+        data_type: numeric(12, 2)
         description: "Price plus freight in BRL, 0 when the status does not count. KPI: Revenue (GMV) = sum of this column. Average order value = Revenue / Orders."
         data_tests: [not_null]
       - name: delivery_outcome
+        data_type: text
         description: "`on time`, `late` or `not delivered`. The last one also covers the 8 delivered orders without a delivery date."
         data_tests:
           - not_null
           - accepted_values:
               arguments: {values: [on time, late, not delivered]}
       - name: is_low_review
+        data_type: integer
         description: 1 when the review score is 1 or 2.
         data_tests: [not_null]
       - name: is_at_risk
+        data_type: integer
         description: "1 when the order counts as revenue and arrived late or scored 1 or 2. Revenue at risk = sum of `revenue` where this is 1. See decision 0011."
         data_tests: [not_null]
       - name: payment_total
+        data_type: numeric(12, 2)
         description: Sum of payments in BRL. Not the official revenue; see decision 0003.
+      - name: payment_count
+        data_type: bigint
+        description: Number of payments.
       - name: main_payment_type
+        data_type: text
         description: The payment type that covered the largest amount.
+      - name: max_installments
+        data_type: integer
+        description: Highest number of installments among the payments.
+
 
   - name: fct_order_items
     description: One row per item in an order, every status included. Use it for revenue by product or seller.
     columns:
       - name: order_item_key
+        data_type: text
         description: Primary key.
         data_tests: [unique, not_null]
       - name: order_id
+        data_type: text
         description: Joins to `fct_orders`.
         data_tests:
           - not_null
           - relationships:
               arguments: {to: ref('fct_orders'), field: order_id}
+      - name: order_item_number
+        data_type: integer
+        description: Position of the item in the order, from 1.
       - name: product_id
+        data_type: text
         description: Joins to `dim_product`.
         data_tests:
           - not_null
           - relationships:
               arguments: {to: ref('dim_product'), field: product_id}
       - name: seller_id
+        data_type: text
         description: Joins to `dim_seller`.
         data_tests:
           - not_null
           - relationships:
               arguments: {to: ref('dim_seller'), field: seller_id}
       - name: customer_unique_id
+        data_type: text
         description: Joins to `dim_customer`.
         data_tests:
           - not_null
           - relationships:
               arguments: {to: ref('dim_customer'), field: customer_unique_id}
       - name: purchase_date
+        data_type: date
         description: Joins to `dim_date`.
         data_tests:
           - not_null
           - relationships:
               arguments: {to: ref('dim_date'), field: date_day}
+      - name: delivery_state
+        data_type: text
+        description: State of the delivery address of the order.
+        data_tests: [not_null]
+      - name: order_status
+        data_type: text
+        description: Copied from the order.
       - name: is_revenue_status
+        data_type: integer
         description: Copied from the order. 1 when its status counts as revenue.
         data_tests: [not_null]
+      - name: shipping_limit_at
+        data_type: timestamp
+        description: The seller's deadline to hand the parcel to the carrier.
+      - name: price
+        data_type: numeric(12, 2)
+        description: Price of the item in BRL.
+      - name: freight_value
+        data_type: numeric(12, 2)
+        description: Freight charged for the item in BRL.
       - name: item_total
+        data_type: numeric(12, 2)
         description: Price plus freight in BRL, whatever the order's status.
       - name: revenue
+        data_type: numeric(12, 2)
         description: "Price plus freight in BRL, 0 when the order's status does not count. KPI: Revenue (GMV) = sum of this column."
         data_tests: [not_null]
       - name: freight_ratio
+        data_type: numeric(18, 8)
         description: "KPI: Freight ratio = freight / price of the item."
         data_tests: [not_null]
-      - name: delivery_state
-        description: State of the delivery address of the order.
-        data_tests: [not_null]
       - name: is_high_freight
+        data_type: integer
         description: 1 when freight is at least half the price of the item.
         data_tests: [not_null]
+
 
   - name: fct_seller_orders
     description: >
@@ -140,66 +222,136 @@ models:
       order has several sellers each one carries them. Revenue is the seller's own items only.
     columns:
       - name: seller_order_key
+        data_type: text
         description: Primary key.
         data_tests: [unique, not_null]
       - name: order_id
+        data_type: text
         description: Joins to `fct_orders`.
         data_tests:
           - relationships:
               arguments: {to: ref('fct_orders'), field: order_id}
       - name: seller_id
+        data_type: text
         description: Joins to `dim_seller`.
         data_tests:
           - relationships:
               arguments: {to: ref('dim_seller'), field: seller_id}
       - name: purchase_date
+        data_type: date
         description: Joins to `dim_date`.
         data_tests:
           - relationships:
               arguments: {to: ref('dim_date'), field: date_day}
+      - name: delivery_state
+        data_type: text
+        description: State of the delivery address of the order.
+      - name: is_revenue_status
+        data_type: integer
+        description: Copied from the order. 1 when its status counts as revenue.
+      - name: revenue
+        data_type: numeric(12, 2)
+        description: The seller's own items in the order, in BRL. 0 when the status does not count.
       - name: revenue_at_risk
+        data_type: numeric(12, 2)
         description: The seller's revenue in orders that arrived late or scored 1 or 2, in BRL.
         data_tests: [not_null]
+      - name: is_at_risk
+        data_type: integer
+        description: Copied from the order. 1 when it arrived late or scored 1 or 2, and counts as revenue.
+      - name: is_delivered_with_dates
+        data_type: integer
+        description: Copied from the order. Denominator of the late-delivery rate.
+      - name: is_late
+        data_type: integer
+        description: Copied from the order. 1 when it arrived after the promised day.
+      - name: has_review
+        data_type: integer
+        description: Copied from the order. 1 when it has a review.
+      - name: review_score
+        data_type: integer
+        description: Copied from the order. Score of its latest review.
+      - name: is_low_review
+        data_type: integer
+        description: Copied from the order. 1 when the score is 1 or 2.
       - name: has_handover_dates
+        data_type: integer
         description: 1 when both the carrier date and the seller's shipping limit are known. Denominator of the late-handover rate.
         data_tests: [not_null]
       - name: is_handover_late
+        data_type: integer
         description: "1 when the parcel reached the carrier after the seller's shipping limit. Late-handover rate = sum of this column / sum of `has_handover_dates`."
         data_tests: [not_null]
       - name: handover_outcome
+        data_type: text
         description: The same two flags as text, for charts.
         data_tests:
           - not_null
           - accepted_values:
               arguments: {values: [handed over in time, handed over late, unknown]}
 
+
   - name: fct_category_orders
     description: One row per product category in each order, so that a review counts once per category and not once per item.
     columns:
       - name: category_order_key
+        data_type: text
         description: Primary key.
         data_tests: [unique, not_null]
       - name: order_id
+        data_type: text
         description: Joins to `fct_orders`.
         data_tests:
           - relationships:
               arguments: {to: ref('fct_orders'), field: order_id}
       - name: category
+        data_type: text
         description: Category in English, or `unknown`.
         data_tests: [not_null]
       - name: purchase_date
+        data_type: date
         description: Joins to `dim_date`.
         data_tests:
           - relationships:
               arguments: {to: ref('dim_date'), field: date_day}
+      - name: delivery_state
+        data_type: text
+        description: State of the delivery address of the order.
+      - name: is_revenue_status
+        data_type: integer
+        description: Copied from the order. 1 when its status counts as revenue.
+      - name: revenue
+        data_type: numeric(12, 2)
+        description: The category's own items in the order, in BRL. 0 when the status does not count.
       - name: revenue_at_risk
+        data_type: numeric(12, 2)
         description: The category's revenue in orders that arrived late or scored 1 or 2, in BRL.
         data_tests: [not_null]
+      - name: is_at_risk
+        data_type: integer
+        description: Copied from the order. 1 when it arrived late or scored 1 or 2, and counts as revenue.
+      - name: is_delivered_with_dates
+        data_type: integer
+        description: Copied from the order. Denominator of the late-delivery rate.
+      - name: is_late
+        data_type: integer
+        description: Copied from the order. 1 when it arrived after the promised day.
+      - name: has_review
+        data_type: integer
+        description: Copied from the order. 1 when it has a review.
+      - name: review_score
+        data_type: integer
+        description: Copied from the order. Score of its latest review.
+      - name: is_low_review
+        data_type: integer
+        description: Copied from the order. 1 when the score is 1 or 2.
+
 
   - name: seller_scorecard
     description: One row per seller with at least one counted order, over the whole period. Ranks the sellers worth fixing first.
     columns:
       - name: seller_id
+        data_type: text
         description: Primary key. Joins to `dim_seller`.
         data_tests:
           - unique
@@ -207,64 +359,127 @@ models:
           - relationships:
               arguments: {to: ref('dim_seller'), field: seller_id}
       - name: seller_code
+        data_type: text
         description: First 8 characters of the seller id, for display.
+      - name: seller_city
+        data_type: text
+        description: City of the seller.
+      - name: seller_state
+        data_type: text
+        description: State of the seller.
+      - name: order_count
+        data_type: bigint
+        description: Orders that count as revenue.
+      - name: revenue
+        data_type: numeric(12, 2)
+        description: Revenue of the seller's counted orders, in BRL.
+      - name: revenue_at_risk
+        data_type: numeric(12, 2)
+        description: The part of that revenue in orders that arrived late or scored 1 or 2, in BRL.
       - name: at_risk_share
+        data_type: numeric(18, 8)
         description: Revenue at risk / revenue of the seller.
+      - name: marketplace_at_risk_share
+        data_type: numeric(18, 8)
+        description: Revenue at risk / revenue over all sellers. The same value on every row.
       - name: recoverable_revenue
+        data_type: numeric(12, 2)
         description: Revenue that would stop being at risk if the seller's at-risk share fell to the marketplace share. In BRL, never below 0.
         data_tests: [not_null]
+      - name: average_review_score
+        data_type: numeric(18, 8)
+        description: Mean score of the seller's reviewed orders.
+      - name: review_count
+        data_type: bigint
+        description: Orders with a review.
+      - name: late_delivery_rate
+        data_type: numeric(18, 8)
+        description: Late orders / delivered orders with both dates.
+      - name: late_handover_rate
+        data_type: numeric(18, 8)
+        description: Late handovers / orders with both handover dates.
+      - name: last_sale_date
+        data_type: date
+        description: Date of the last counted order.
       - name: is_rankable
+        data_type: integer
         description: 1 when the seller has at least 30 counted orders.
         data_tests: [not_null]
       - name: is_active
+        data_type: integer
         description: 1 when the seller sold something in the last 180 days of the data.
         data_tests: [not_null]
       - name: priority_rank
+        data_type: bigint
         description: 1 is the seller with the most recoverable revenue. Empty for sellers with fewer than 30 orders or no recent sale.
         data_tests: [unique]
       - name: is_ranked
+        data_type: integer
         description: 1 when the seller has a priority rank.
         data_tests: [not_null]
       - name: is_top_20
+        data_type: integer
         description: 1 for priority ranks 1 to 20.
         data_tests: [not_null]
       - name: top_20_recoverable_revenue
+        data_type: numeric(12, 2)
         description: Recoverable revenue for priority ranks 1 to 20, 0 for everyone else.
         data_tests: [not_null]
+
 
   - name: dim_customer
     description: One row per person (`customer_unique_id`), with latest location, purchase history and RFM segment.
     columns:
       - name: customer_unique_id
+        data_type: text
         description: Primary key.
         data_tests: [unique, not_null]
       - name: zip_code_prefix
+        data_type: text
         description: Location of the latest order. For delivery analysis use the location on `fct_orders`.
         data_tests:
           - not_null
           - relationships:
               arguments: {to: ref('dim_geography'), field: zip_code_prefix}
+      - name: city
+        data_type: text
+        description: City name.
+      - name: state
+        data_type: text
+        description: Two-letter code of the federative unit.
       - name: first_purchase_date
+        data_type: date
         description: Date of the first order that counts as revenue. Empty when there is none.
+      - name: last_purchase_date
+        data_type: date
+        description: Date of the last order that counts as revenue. Empty when there is none.
       - name: purchase_count
+        data_type: bigint
         description: Orders that count as revenue.
         data_tests: [not_null]
       - name: revenue
+        data_type: numeric(12, 2)
         description: Revenue over all counted orders, in BRL.
         data_tests: [not_null]
       - name: has_purchased
+        data_type: integer
         description: 1 when the person has at least one counted order. Denominator of the repeat-purchase rate.
         data_tests: [not_null]
       - name: is_repeat
+        data_type: integer
         description: "1 when the person has two or more counted orders. KPI: Repeat-purchase rate = sum of this column / sum of `has_purchased`."
         data_tests: [not_null]
       - name: recency_days
+        data_type: integer
         description: Days between the person's last purchase and the last purchase in the data.
       - name: recency_score
+        data_type: integer
         description: 1 to 5, in fifths of customers. 5 is the most recent.
       - name: monetary_score
+        data_type: integer
         description: 1 to 5, in fifths of customers. 5 spent the most.
       - name: rfm_segment
+        data_type: text
         description: Built from recency, one-time or repeat, and spending. "Recent" and "high value" mean a score of 4 or 5. See decision 0008.
         data_tests:
           - not_null
@@ -279,79 +494,166 @@ models:
                   - one-time, lapsed, lower value
                   - no counted purchase
       - name: contact_id
+        data_type: text
         description: Synthetic. Key of the CRM contact.
         data_tests: [unique, not_null]
       - name: acquisition_channel
+        data_type: text
         description: Synthetic. How the contact first came in.
         data_tests: [not_null]
       - name: has_marketing_consent
+        data_type: integer
         description: Synthetic. 1 when the contact accepts marketing. Only these receive campaigns.
         data_tests: [not_null]
       - name: lifecycle_stage
+        data_type: text
         description: "Synthetic label, from real purchases: `prospect` never bought, `new` bought once in the last 180 days, `active` is a repeat customer who bought in the last 180 days, `lapsed` is everyone else."
         data_tests: [not_null]
       - name: open_ticket_count
+        data_type: bigint
         description: Synthetic. Support tickets not closed at the end of the data.
         data_tests: [not_null]
       - name: has_low_review
+        data_type: integer
         description: 1 when the latest review of any of their orders is 1 or 2. Real data.
         data_tests: [not_null]
       - name: is_at_risk_customer
+        data_type: integer
         description: "Partly synthetic. 1 when the last purchase is 180 days old or more, and the person left a review of 1 or 2 or has an open ticket. KPI: At-risk customers = sum of this column."
         data_tests: [not_null]
+
 
   - name: dim_seller
     description: One row per seller.
     columns:
       - name: seller_id
+        data_type: text
         description: Primary key.
         data_tests: [unique, not_null]
       - name: zip_code_prefix
+        data_type: text
         description: Joins to `dim_geography`.
         data_tests:
           - not_null
           - relationships:
               arguments: {to: ref('dim_geography'), field: zip_code_prefix}
+      - name: city
+        data_type: text
+        description: City name.
+      - name: state
+        data_type: text
+        description: Two-letter code of the federative unit.
+      - name: first_sale_date
+        data_type: date
+        description: Date of the first counted order.
+      - name: last_sale_date
+        data_type: date
+        description: Date of the last counted order.
       - name: order_count
+        data_type: bigint
         description: Distinct orders that count as revenue.
         data_tests: [not_null]
       - name: is_rankable
+        data_type: integer
         description: 1 when the seller has at least 30 counted orders. Rankings keep only these sellers.
         data_tests: [not_null]
+
 
   - name: dim_product
     description: One row per product.
     columns:
       - name: product_id
+        data_type: text
         description: Primary key.
         data_tests: [unique, not_null]
+      - name: category_portuguese
+        data_type: text
+        description: Category as written in the source.
       - name: category
+        data_type: text
         description: Category in English, or `unknown` when the source has none.
         data_tests: [not_null]
-      - name: category_portuguese
-        description: Category as written in the source.
+      - name: product_photos_count
+        data_type: integer
+        description: Photos on the product page.
+      - name: product_description_length
+        data_type: integer
+        description: Characters in the product description.
+      - name: product_weight_g
+        data_type: integer
+        description: Weight in grams.
+      - name: product_length_cm
+        data_type: integer
+        description: Length in centimetres.
+      - name: product_height_cm
+        data_type: integer
+        description: Height in centimetres.
+      - name: product_width_cm
+        data_type: integer
+        description: Width in centimetres.
+
 
   - name: dim_date
     description: One row per day from 2016 to 2018.
     columns:
       - name: date_day
+        data_type: date
         description: Primary key.
         data_tests: [unique, not_null]
+      - name: year
+        data_type: integer
+        description: Calendar year.
+      - name: quarter
+        data_type: integer
+        description: 1 to 4.
+      - name: month
+        data_type: integer
+        description: 1 to 12.
+      - name: year_month
+        data_type: text
+        description: Year and month as text, such as 2018-01.
+      - name: month_start
+        data_type: date
+        description: First day of the month.
+      - name: week_start
+        data_type: date
+        description: Monday of the week.
+      - name: day_of_week
+        data_type: integer
+        description: 1 is Monday, 7 is Sunday.
+      - name: is_weekend
+        data_type: integer
+        description: 1 on Saturday and Sunday.
       - name: is_trend_period
+        data_type: integer
         description: 1 from January 2017 to August 2018, the months with enough orders to compare.
+
 
   - name: dim_geography
     description: One row per zip code prefix.
     columns:
       - name: zip_code_prefix
+        data_type: text
         description: Primary key.
         data_tests: [unique, not_null]
+      - name: city
+        data_type: text
+        description: City name.
       - name: state
+        data_type: text
         description: Two-letter code of the federative unit.
         data_tests: [not_null]
+      - name: latitude
+        data_type: double precision
+        description: Average latitude of the prefix. Empty when `has_coordinates` is 0.
+      - name: longitude
+        data_type: double precision
+        description: Average longitude of the prefix. Empty when `has_coordinates` is 0.
       - name: has_coordinates
+        data_type: integer
         description: 0 when the geolocation file has no usable point for this prefix.
         data_tests: [not_null]
+
 
 unit_tests:
   - name: order_revenue_and_delivery_days
@@ -478,3 +780,44 @@ unit_tests:
         - {seller_id: good, recoverable_revenue: "0.00", is_rankable: 1, is_active: 1, priority_rank: 2}
         - {seller_id: small, recoverable_revenue: "0.00", is_rankable: 0, is_active: 1, priority_rank: null}
         - {seller_id: inactive, recoverable_revenue: "0.00", is_rankable: 1, is_active: 0, priority_rank: null}
+
+  - name: freight_ratio_and_item_revenue
+    description: The ratio is freight divided by price, whatever the status. A free item has no ratio, and canceled items bring no revenue.
+    model: fct_order_items
+    given:
+      - input: ref('int_orders')
+        rows:
+          - {order_id: counted, is_revenue_status: 1}
+          - {order_id: canceled, is_revenue_status: 0}
+      - input: ref('stg_order_items')
+        rows:
+          - {order_item_key: light, order_id: counted, price: 100, freight_value: 25}
+          - {order_item_key: at_half, order_id: counted, price: 20, freight_value: 10}
+          - {order_item_key: free, order_id: counted, price: 0, freight_value: 8}
+          - {order_item_key: canceled, order_id: canceled, price: 10, freight_value: 12}
+    expect:
+      rows:
+        - {order_item_key: light, item_total: "125.00", revenue: "125.00", freight_ratio: "0.25000000", is_high_freight: 0}
+        - {order_item_key: at_half, item_total: "30.00", revenue: "30.00", freight_ratio: "0.50000000", is_high_freight: 1}
+        - {order_item_key: free, item_total: "8.00", revenue: "8.00", freight_ratio: null, is_high_freight: 1}
+        - {order_item_key: canceled, item_total: "22.00", revenue: "0.00", freight_ratio: "1.20000000", is_high_freight: 1}
+
+  - name: sellers_share_the_outcome_but_not_the_revenue
+    description: In an order with two sellers, both carry the late delivery and the score, and each keeps its own revenue. Handing over exactly at the limit is in time.
+    model: fct_seller_orders
+    given:
+      - input: ref('fct_orders')
+        rows:
+          - {order_id: shared, is_revenue_status: 1, is_at_risk: 1, is_late: 1, review_score: 2, handed_to_carrier_at: 2018-01-05 10:00:00}
+          - {order_id: waiting, is_revenue_status: 1, is_at_risk: 0, is_late: 0, review_score: null, handed_to_carrier_at: null}
+      - input: ref('fct_order_items')
+        rows:
+          - {order_id: shared, seller_id: in_time, revenue: 10, shipping_limit_at: 2018-01-05 10:00:00}
+          - {order_id: shared, seller_id: in_time, revenue: 5, shipping_limit_at: 2018-01-05 10:00:00}
+          - {order_id: shared, seller_id: too_late, revenue: 30, shipping_limit_at: 2018-01-05 09:59:59}
+          - {order_id: waiting, seller_id: in_time, revenue: 7, shipping_limit_at: 2018-01-05 10:00:00}
+    expect:
+      rows:
+        - {seller_order_key: shared-in_time, revenue: "15.00", revenue_at_risk: "15.00", is_late: 1, review_score: 2, has_handover_dates: 1, is_handover_late: 0, handover_outcome: handed over in time}
+        - {seller_order_key: shared-too_late, revenue: "30.00", revenue_at_risk: "30.00", is_late: 1, review_score: 2, has_handover_dates: 1, is_handover_late: 1, handover_outcome: handed over late}
+        - {seller_order_key: waiting-in_time, revenue: "7.00", revenue_at_risk: "0.00", is_late: 0, review_score: null, has_handover_dates: 0, is_handover_late: 0, handover_outcome: unknown}

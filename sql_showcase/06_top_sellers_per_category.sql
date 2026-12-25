@@ -25,7 +25,7 @@ with_totals as (
 
 -- DENSE_RANK gives every row of a category the same number: 1 for the largest, then 2, 3...
 ranked as (
-    select *, dense_rank() over (order by category_revenue desc, category) as category_rank
+    select *, dense_rank() over (order by category_revenue desc, category asc) as category_rank
     from with_totals
 )
 

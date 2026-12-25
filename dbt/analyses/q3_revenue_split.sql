@@ -25,7 +25,8 @@ select
     round(100 * (after.revenue / before.revenue - 1), 1) as revenue_growth_percent,
     round(100 * (after.orders::numeric / before.orders - 1), 1) as order_growth_percent,
     round(100 * (after.average_order_value / before.average_order_value - 1), 1) as order_value_growth_percent,
-    round(100 * ln(after.orders::numeric / before.orders) / ln(after.revenue / before.revenue), 1) as percent_of_growth_from_orders,
+    round(100 * ln(after.orders::numeric / before.orders) / ln(after.revenue / before.revenue), 1)
+        as percent_of_growth_from_orders,
     round(quarters.orders_jan_mar_2018) as orders_per_month_jan_mar_2018,
     round(quarters.orders_jun_aug_2018) as orders_per_month_jun_aug_2018
 from years as before

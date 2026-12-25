@@ -2,7 +2,7 @@
 with raw_payments as (
     select distinct on (order_id, payment_sequential) payment_value::numeric as amount
     from {{ source('raw', 'order_payments') }}
-    order by order_id, payment_sequential, _batch_id desc
+    order by order_id asc, payment_sequential asc, _batch_id desc
 )
 
 select raw_total, fact_total

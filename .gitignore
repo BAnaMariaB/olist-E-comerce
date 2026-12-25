@@ -226,6 +226,7 @@ __marimo__/
 data/raw/*
 !data/raw/.gitkeep
 data/crm/
+data/fixture/
 data/powerbi/
 dbt/logs/
 dbt/.user.yml

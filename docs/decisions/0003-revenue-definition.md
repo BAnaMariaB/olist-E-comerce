@@ -15,4 +15,4 @@ Revenue is the sum of `price + freight_value` over items of orders with status `
 
 ## Consequences
 - This is sales volume through the marketplace (GMV), not Olist's own income. Dashboards must label it that way.
-- The gap with payments is measured and explained in workstream C.
+- Payments give BRL 273,345.09 more. [kpi_reconciliation.md](../kpi_reconciliation.md) explains the gap and says who should use which figure.

@@ -19,4 +19,4 @@ select distinct on (zip_code_prefix)
     city,
     state
 from counted
-order by zip_code_prefix, priority, row_count desc, city, state
+order by zip_code_prefix asc, priority asc, row_count desc, city asc, state asc

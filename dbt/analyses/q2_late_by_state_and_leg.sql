@@ -14,7 +14,8 @@ with states as (
 ),
 
 national as (
-    select late::numeric / delivered as late_rate, late from states where delivery_state is null
+    select late::numeric / delivered as late_rate, late from states
+    where delivery_state is null
 )
 
 select

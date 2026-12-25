@@ -10,7 +10,11 @@ dependencies = [
 ]
 
 [dependency-groups]
-dev = ["pytest==9.*"]
+dev = [
+    "pytest==9.*",
+    "sqlfluff==4.6.*",
+    "sqlfluff-templater-dbt==4.6.*",
+]
 
 # Scripts run from the repository; there is nothing to install as a package.
 [tool.uv]

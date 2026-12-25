@@ -8,6 +8,9 @@ dataset, never on the real warehouse:
 2. Column tests (unique, not_null, accepted_values, relationships). Each one runs once on a good
    copy of its table, where it must pass, and once with a single bad value, where it must fail.
 
+3. The monthly replay. Each mistake goes into a copy of the project, and two batches are loaded with it.
+   The comparison at the end must then fail.
+
 It stops with an error if any test was never seen failing, so a new test needs its own proof.
 
 Run with `make prove`, or in CI after `dbt build` on the made-up dataset.
@@ -97,8 +100,35 @@ BREAKAGES = [
     Breakage("An open deal has a close date", ("crm_open_deals_need_an_active_seller",),
              bad_data="update raw.crm_opportunities set close_date = '2018-08-28' where opportunity_id = (select min(opportunity_id) from raw.crm_opportunities where close_date is null)"),
     Breakage("An account starts after its first sale", ("crm_accounts_match_seller_activity",),
-             bad_data="update raw.crm_accounts set onboarding_date = '2018-08-01' where account_id = (select min(account_id) from raw.crm_accounts)"),
+             bad_data="update snapshots.crm_accounts_history set onboarding_date = '2018-08-01' where account_id = (select min(account_id) from raw.crm_accounts)"),
+    Breakage("An account version starts one moment too late", ("items_get_the_account_version_of_their_purchase",),
+             MART + "fct_order_items.sql", "purchased_at >= accounts.valid_from", "purchased_at > accounts.valid_from"),
+    Breakage("The first account version starts at its first change instead of its first day",
+             ("crm_account_versions_have_no_gap_or_overlap", "crm_items_have_one_account_version"),
+             MART + "dim_account.sql", "= 1 then onboarding_date", "= 1 then dbt_valid_from"),
+    Breakage("An account changes, but its date of change does not", ("crm_current_accounts_match_the_latest_extract",),
+             bad_data="update raw.crm_accounts set tier = 'gold' where account_id = (select min(account_id) from raw.crm_accounts where tier = 'bronze')"),
+    Breakage("A monthly batch contains a date from a later month", ("monthly_batches_know_nothing_later",),
+             bad_data="update raw.orders set _batch_id = '2017-01' where order_id = (select max(order_id) from raw.orders)"),
 ]
+
+# Mistakes that only show when data arrives in several batches. `must_fail` is what the replay must answer.
+DIFFERS, NOT_FINAL = "The replayed facts differ from a full rebuild.", "orders are not in their final state after the last batch."
+CHANGED, UNION = "../macros/only_changed_orders.sql", "    union\n    select order_id from {{ source('raw', 'order_reviews') }} where _batch_id = {{ batch }}\n"
+REPLAY_BREAKAGES = [
+    Breakage("A review that arrives later does not update its order", (DIFFERS,), CHANGED, UNION, ""),
+    Breakage("An order whose status changes is not processed again", (DIFFERS,),
+             CHANGED, "    select order_id from {{ source('raw', 'orders') }} where _batch_id = {{ batch }}\n    union\n", ""),
+    Breakage("Staging keeps the first version of an order instead of the latest", (NOT_FINAL,),
+             "staging/stg_orders.sql", "{{ latest_version('orders', ['order_id']) }}",
+             "select distinct on (order_id) * from {{ source('raw', 'orders') }} order by order_id asc, _batch_id asc"),
+]
+REPLAY = """
+import sys
+from pathlib import Path
+from replay.run import run
+run(Path("data/fixture"), Path(sys.argv[1]), ["2017-10", "2018-10"], Path(sys.argv[2]))
+"""
 
 
 def connect(database):
@@ -148,15 +178,31 @@ def copy_project(folder):
     return project
 
 
-def try_breakage(number, breakage, folder):
-    database = f"{BASE}_proof_{number}"
-    project = copy_project(folder / str(number))
+def broken_copy(breakage, folder):
+    project = copy_project(folder)
     if breakage.file:
         path = project / "models" / breakage.file
         text = path.read_text(encoding="utf-8")
         if text.count(breakage.old) != 1:
             raise SystemExit(f"'{breakage.mistake}' no longer fits {breakage.file}. Update tests/prove_dbt_tests.py.")
         path.write_text(text.replace(breakage.old, breakage.new), encoding="utf-8")
+    return project
+
+
+def try_replay_breakage(number, breakage, folder):
+    """Return True when the replay stops with the expected message."""
+    database = f"{BASE}_replay_proof_{number}"
+    project = broken_copy(breakage, folder / f"replay{number}")
+    done = subprocess.run([sys.executable, "-c", REPLAY, str(folder / f"batches{number}"), str(project)], cwd=ROOT,
+                          env={**os.environ, "PGDATABASE": database}, capture_output=True, text=True)
+    with connect("postgres") as admin:
+        admin.execute(sql.SQL("DROP DATABASE IF EXISTS {} WITH (FORCE)").format(sql.Identifier(database)))
+    return done.returncode != 0 and breakage.must_fail[0] in done.stderr
+
+
+def try_breakage(number, breakage, folder):
+    database = f"{BASE}_proof_{number}"
+    project = broken_copy(breakage, folder / str(number))
     with connect("postgres") as admin:
         name = sql.Identifier(database)
         admin.execute(sql.SQL("DROP DATABASE IF EXISTS {} WITH (FORCE)").format(name))
@@ -167,7 +213,7 @@ def try_breakage(number, breakage, folder):
                     if connection.execute(breakage.bad_data).rowcount != 1:
                         raise SystemExit(f"'{breakage.mistake}' changed no row.")
             # The column tests are proven one by one elsewhere. Without them, a breakage takes half the time.
-            ran, tested = dbt(project, database, ["run"], ["test", "--select", "test_type:singular", "test_type:unit"])
+            ran, tested = dbt(project, database, ["run", "--full-refresh"], ["test", "--select", "test_type:singular", "test_type:unit"])
             contracts = {name for name in failing(ran) if name.startswith("contract")}
         finally:
             admin.execute(sql.SQL("DROP DATABASE {} WITH (FORCE)").format(name))
@@ -213,7 +259,9 @@ def main():
 
         useless, count = column_test_proofs(manifest)
         with ThreadPoolExecutor(4) as pool:
+            replays = [pool.submit(try_replay_breakage, *pair, folder) for pair in enumerate(REPLAY_BREAKAGES)]
             caught = list(pool.map(lambda pair: try_breakage(*pair, folder), enumerate(BREAKAGES)))
+            replays = [replay.result() for replay in replays]
 
     generic = {node["name"] for node in manifest["nodes"].values() if node["resource_type"] == "test" and node.get("test_metadata")}
     written = {node["name"] for node in manifest["nodes"].values() if node["resource_type"] == "test"} - generic
@@ -229,6 +277,10 @@ def main():
         others = len(broken - set(breakage.must_fail) - base)
         lines.append(f"| {breakage.mistake} | {'raw data' if breakage.bad_data else f'`{Path(breakage.file).name}`'} | {named} | {others or ''} |")
 
+    problems += [f"'{breakage.mistake}' did not stop the replay" for breakage, stopped in zip(REPLAY_BREAKAGES, replays) if not stopped]
+    replay_lines = [f"| {b.mistake} | `{Path(b.file).name}` | {b.must_fail[0] if b.must_fail[0][0].isupper() else '... ' + b.must_fail[0]} |"
+                    for b in REPLAY_BREAKAGES]
+
     if problems:
         raise SystemExit("Not proven:\n  " + "\n  ".join(problems))
     REPORT.write_text("\n".join([
@@ -240,11 +292,14 @@ def main():
         "## Mistakes put in on purpose", "",
         "| Mistake | Where | Caught by | Other rule or unit tests that also failed |", "|---|---|---|---|", *lines, "",
         "A contract is the list of columns and types that each mart promises. It stops the build before any test runs.", "",
+        "## Mistakes in the monthly replay", "",
+        "These only show when the data arrives in several batches. Each one was loaded in two batches, and `make replay-check` stopped:", "",
+        "| Mistake | Where | What the replay answered |", "|---|---|---|", *replay_lines, "",
         "## Warnings", "",
         "These tests report known oddities of the source. They warn and do not stop the build. The made-up dataset contains each oddity, so each one fires there too:", "",
         *(f"- `{name}`" for name in sorted(base)), "",
     ]), encoding="utf-8")
-    print(f"{len(BREAKAGES)} mistakes caught, {len(written) + len(unit) + len(generic)} tests seen failing. Report: {REPORT.relative_to(ROOT)}")
+    print(f"{len(BREAKAGES) + len(REPLAY_BREAKAGES)} mistakes caught, {len(written) + len(unit) + len(generic)} tests seen failing. Report: {REPORT.relative_to(ROOT)}")
 
 
 if __name__ == "__main__":

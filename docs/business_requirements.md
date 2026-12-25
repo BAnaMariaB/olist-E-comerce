@@ -72,3 +72,5 @@ Questions I would have asked the stakeholder, what I assumed instead, and what c
 | 9 | What is "revenue at risk"? | Sales of orders that arrived late or were scored 1 or 2 | The 20 sellers to fix first change |
 | 10 | Does a campaign conversion need a click? | No. Any purchase after the touch and before the end date counts | Conversions drop from 496 to 16 |
 | 11 | Is a ticket that is still open after its time limit a breach? | Not in the breach rate, which needs a closing date. It is shown in its own column | The breach rate rises by about one point |
+| 12 | When is an order known to be canceled? The data has no date for it | From the month of the purchase | Past revenue would fall in a later month, and the replay would show it |
+| 13 | When a seller changes account manager, who keeps the earlier sales? | The manager at the time of the sale. The current owner is available beside it | Revenue moves between managers by up to BRL 348,433, on synthetic names |

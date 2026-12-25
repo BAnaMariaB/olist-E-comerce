@@ -1,4 +1,4 @@
-.PHONY: setup up download load crm model build dashboards check-dashboards check test fixture lint prove ci docs psql down reset
+.PHONY: setup up download load crm model build dashboards check-dashboards check test fixture lint prove ci replay replay-check docs psql down reset
 
 # Optional settings from .env, with the same defaults as docker-compose.yml.
 -include .env
@@ -29,7 +29,7 @@ crm: up ## Generate the synthetic CRM data from the loaded orders and load it to
 	uv run python -m crm.generate
 
 model: up ## Build and test the dbt models
-	cd dbt && uv run dbt build
+	cd dbt && uv run dbt build --full-refresh
 
 build: load crm model ## Build the whole warehouse from the CSVs
 
@@ -63,15 +63,25 @@ ci: up   ## Run the same checks as GitHub, except `make prove`
 	$(MAKE) fixture lint
 	uv run pytest -q
 	cd dbt && uv run dbt build
+	$(MAKE) replay-check
 
 prove: ci ## Break the project on purpose and check that every test can fail; writes docs/test_proof.md
 	uv run python -m tests.prove_dbt_tests
 
+# The replay deletes its database first, so it has its own. Your loaded data is never touched.
+replay: export PGDATABASE = olist_replay
+replay: up ## Replay the data month by month in olist_replay and check the result; writes docs/replay_check.md
+	uv run python -m replay.run --report docs/replay_check.md
+
+replay-check: export PGDATABASE = olist_ci_replay
+replay-check: ## The same on the made-up data, in two batches (`make fixture` writes it)
+	uv run python -m replay.run --data-dir data/fixture --out data/fixture/batches --batches 2017-10,2018-10
+
 docs: up ## Open the dbt documentation at http://localhost:8080
 	cd dbt && uv run dbt docs generate && uv run dbt docs serve
 
-psql: up ## Open a SQL prompt
-	docker compose exec postgres sh -c 'psql -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"'
+psql: up ## Open a SQL prompt; `make psql DB=olist_replay` opens the replayed database
+	docker compose exec postgres sh -c 'psql -U "$$POSTGRES_USER" -d "$(or $(DB),$$POSTGRES_DB)"'
 
 down:    ## Stop Postgres and Metabase, and keep the data
 	docker compose down

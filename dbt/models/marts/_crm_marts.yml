@@ -3,17 +3,22 @@ version: 2
 # SYNTHETIC: every model in this file is built on data invented by crm/generate.py.
 models:
   - name: dim_account
-    description: Synthetic. One row per seller account, with its current tier and owner (Type 1).
+    description: >
+      Synthetic. One row per version of a seller account (Type 2). A new version starts when the tier, the account
+      manager or the status changes. Filter on `is_current = 1` for one row per seller.
     columns:
+      - name: account_version_key
+        data_type: text
+        description: Primary key. The account and the first day of the version, joined with a dash.
+        data_tests: [unique, not_null]
       - name: account_id
         data_type: text
-        description: Primary key.
-        data_tests: [unique, not_null]
+        description: The account. The same for all its versions.
+        data_tests: [not_null]
       - name: seller_id
         data_type: text
         description: Joins to `dim_seller`.
         data_tests:
-          - unique
           - not_null
           - relationships:
               arguments: {to: ref('dim_seller'), field: seller_id}
@@ -25,24 +30,32 @@ models:
         description: State of the seller.
       - name: tier
         data_type: text
-        description: "From the seller's revenue over the last 90 days: gold from BRL 5,000, silver from BRL 1,000, bronze below."
+        description: "From the seller's revenue over the 90 days before the version: gold from BRL 5,000, silver from BRL 1,000, bronze below. New accounts start as bronze."
         data_tests: [not_null]
       - name: account_manager
         data_type: text
-        description: Current owner of the account.
+        description: Owner of the account during this version.
       - name: status
         data_type: text
         description: active or inactive.
       - name: is_active
         data_type: integer
-        description: 1 when the seller sold something in the last 180 days of the data.
+        description: 1 when the seller had sold something in the 180 days before the last review of the account.
         data_tests: [not_null]
       - name: onboarding_date
         data_type: date
         description: Start of the account, before the first sale.
-      - name: updated_at
+      - name: valid_from
         data_type: date
-        description: End of the data. The advanced tier will make it change over time.
+        description: First day of the version. The first version starts on `onboarding_date`.
+        data_tests: [not_null]
+      - name: valid_to
+        data_type: date
+        description: First day of the next version, so this day is no longer included. Empty for the current version.
+      - name: is_current
+        data_type: integer
+        description: 1 for the version that is still valid. One per account.
+        data_tests: [not_null]
 
 
   - name: dim_campaign

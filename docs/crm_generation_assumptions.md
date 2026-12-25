@@ -12,10 +12,15 @@ The rates are my own round figures, chosen to look plausible. None comes from a 
 
 | Column | Rule |
 |---|---|
-| `tier` | From the seller's real revenue over the last 90 days: gold from BRL 5,000, silver from BRL 1,000, bronze below |
+| `tier` | From the seller's real revenue over the last 90 days: gold from BRL 5,000, silver from BRL 1,000, bronze below. New accounts start as bronze |
 | `status` | Active with a sale in the last 180 days, otherwise inactive |
 | `onboarding_date` | 5 to 60 days before the seller's first order |
-| `account_manager` | One of six invented names, at random |
+| `account_manager` | One of six invented names, at random. Each month, 2% of accounts move to another manager |
+| `updated_at` | Day of the last change to the tier, the status or the manager. The onboarding date if nothing has changed |
+
+Accounts are reviewed once a month, on the day of the month's last sale, starting the month after they opened. A sale made that same day already falls under the new version. A month without a sale changes nothing.
+
+`make build` loads the accounts as they are at the end. `make replay` loads them as they were at the end of each month, which gives 10,306 versions. 620 accounts had more than one manager.
 
 ## Contacts: 96,096, one per customer
 
@@ -89,7 +94,7 @@ A deal is something Olist would sell to a seller, such as a paid listing plan.
 
 - A proposal comes 5 to 30 days after the deal is created, and the decision 7 to 45 days later. A deal is lost only after a proposal.
 - Deals not decided by 3 September 2018 stay open. Inactive sellers get no deal after their last sale, so none of theirs is open.
-- The tier is the current one, not the tier when the deal was made. The advanced tier of the project will add the history.
+- The deals were drawn from the seller's final tier, so they are reported by that tier, not by the one at the time of the deal. The owner is the manager on the day the deal was created.
 
 ## At-risk customers: 8,609
 

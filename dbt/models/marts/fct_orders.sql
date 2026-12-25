@@ -3,8 +3,12 @@
     incremental_strategy='delete+insert',
     unique_key='order_id',
     on_schema_change='fail',
-    schema=var('fact_schema', 'marts')
+    schema=var('fact_schema', 'marts'),
+    indexes=[{'columns': ['purchase_date', 'delivery_state', 'is_revenue_status', 'revenue', 'review_score', 'is_late', 'is_delivered_with_dates']}],
+    grants={'+select': ['marts_regional']},
+    post_hook="{{ restrict_to_region('delivery_state') }}"
 ) }}
+-- The index lets the monthly charts and KPI tiles read their columns without the table. See docs/performance.md.
 
 select
     orders.order_id,

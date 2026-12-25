@@ -1,4 +1,4 @@
-{{ config(tags=['synthetic']) }}
+{{ config(tags=['synthetic'], grants={'+select': ['marts_regional']}, post_hook="{{ restrict_to_region('delivery_state') }}") }}
 
 with data_end as (
     select max(purchased_at) as ended_at

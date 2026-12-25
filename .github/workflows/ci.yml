@@ -47,6 +47,8 @@ jobs:
         run: make lint
       - name: Build and test the models
         run: cd dbt && uv run dbt build
+      - name: Sign in as each regional role, and check what it can read
+        run: uv run python -m security.check
       - name: Load two batches, and compare with a full rebuild
         run: make replay-check
 

@@ -74,3 +74,4 @@ Questions I would have asked the stakeholder, what I assumed instead, and what c
 | 11 | Is a ticket that is still open after its time limit a breach? | Not in the breach rate, which needs a closing date. It is shown in its own column | The breach rate rises by about one point |
 | 12 | When is an order known to be canceled? The data has no date for it | From the month of the purchase | Past revenue would fall in a later month, and the replay would show it |
 | 13 | When a seller changes account manager, who keeps the earlier sales? | The manager at the time of the sale. The current owner is available beside it | Revenue moves between managers by up to BRL 348,433, on synthetic names |
+| 14 | Which region may a regional team see: that of the customer or that of the seller? | That of the delivery address | Each team would see other orders. The Southeast, home of most sellers, would go from 65% to 79% of revenue |

@@ -25,7 +25,7 @@ exposures:
     maturity: high
     description: Which categories earn, which disappoint, and where freight weighs most. For category managers.
     owner: {name: BAnaMariaB}
-    depends_on: [ref('fct_category_orders'), ref('fct_order_items'), ref('dim_product')]
+    depends_on: [ref('fct_category_orders')]
 
   - name: seller_scorecard_page
     label: 4. Seller scorecard (Metabase)
@@ -49,4 +49,4 @@ exposures:
     maturity: medium
     description: The executive overview again in Power BI, from exported files. The numbers are checked, the page is not finished.
     owner: {name: BAnaMariaB}
-    depends_on: [ref('fct_orders'), ref('fct_seller_orders'), ref('dim_customer'), ref('dim_date'), ref('dim_geography')]
+    depends_on: [ref('fct_orders'), ref('fct_seller_orders'), ref('dim_customer'), ref('dim_date'), ref('dim_state'), ref('security_user_region')]

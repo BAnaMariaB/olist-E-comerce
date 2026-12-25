@@ -1,3 +1,5 @@
+{{ config(grants={'+select': ['marts_regional']}, post_hook="{{ restrict_to_region('state') }}") }}
+
 -- The contact columns at the end are SYNTHETIC: a CRM contact and a customer are the same person.
 -- Every person who placed an order, including those whose orders were all canceled.
 with latest_location as (

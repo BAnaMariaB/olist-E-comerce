@@ -1,7 +1,7 @@
 {% docs __overview__ %}
 # Olist BI & CRM
 
-Real Brazilian marketplace orders, modelled as two fact tables and five dimensions.
+Real Brazilian marketplace orders, modelled as two fact tables and six dimensions.
 A synthetic CRM layer is built on top of them.
 
 | KPI | How to compute it |
@@ -13,7 +13,7 @@ A synthetic CRM layer is built on top of them.
 | Delivery time | `avg(delivery_days)` on `fct_orders` |
 | Average review score | `avg(review_score)` on `fct_orders` |
 | Repeat-purchase rate | `sum(is_repeat) / sum(has_purchased)` on `dim_customer` |
-| Freight ratio | `avg(freight_ratio)` on `fct_order_items` |
+| Freight ratio | `avg(freight_ratio)` on `fct_order_items`, or `sum(freight_ratio_total) / sum(priced_item_count)` on `fct_category_orders` |
 | Cancellation rate | `sum(is_canceled) / count(*)` on `fct_orders` |
 
 KPIs on **synthetic data** (models tagged `synthetic`):

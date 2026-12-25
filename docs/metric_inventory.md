@@ -48,11 +48,11 @@ Written by `uv run python -m metabase.inventory`. An automatic test fails when t
 |---|---|---|---|---|
 | Revenue (category page) | `fct_category_orders` | Revenue (GMV): `sum(revenue)` |  |  |
 | Share of revenue at risk | `fct_category_orders` | Share of revenue at risk: `sum(revenue_at_risk) / sum(revenue)` |  |  |
-| Freight ratio | `fct_order_items` | Freight ratio: `avg(freight_ratio)` |  |  |
+| Freight ratio | `fct_category_orders` | Freight ratio: `sum(freight_ratio_total) / sum(priced_item_count)` |  |  |
 | Revenue at risk by category | `fct_category_orders` | Revenue at risk: `sum(revenue_at_risk)` | `category` |  |
 | The 20 largest categories | `fct_category_orders` | Revenue (GMV): `sum(revenue)`<br>Orders: `sum(is_revenue_status)`<br>Average review score: `avg(review_score)`<br>Late-delivery rate: `sum(is_late) / sum(is_delivered_with_dates)`<br>Share of revenue at risk: `sum(revenue_at_risk) / sum(revenue)` | `category` |  |
-| Freight ratio by state | `fct_order_items` | Freight ratio: `avg(freight_ratio)` | `delivery_state` |  |
-| Freight in the 20 categories with the most items | `fct_order_items` | Items: `count(*)`<br>Freight ratio: `avg(freight_ratio)`<br>Items with freight at half the price or more: `sum(is_high_freight) / count(*)` | `product_id>dim_product.category` |  |
+| Freight ratio by state | `fct_category_orders` | Freight ratio: `sum(freight_ratio_total) / sum(priced_item_count)` | `delivery_state` |  |
+| Freight in the 20 categories with the most items | `fct_category_orders` | Items: `sum(item_count)`<br>Freight ratio: `sum(freight_ratio_total) / sum(priced_item_count)`<br>Items with freight at half the price or more: `sum(high_freight_items) / sum(item_count)` | `category` |  |
 
 ### 4. Seller scorecard
 

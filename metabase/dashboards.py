@@ -51,9 +51,9 @@ CANCELED = measure("cancellation_rate", "Cancellation rate", ratio(total("is_can
 REPEAT = measure("repeat_rate", "Repeat-purchase rate", ratio(total("is_repeat"), total("has_purchased")), PERCENT)
 AT_RISK = measure("revenue_at_risk", "Revenue at risk", total("revenue_at_risk"), BRL)
 AT_RISK_SHARE = measure("at_risk_share", "Share of revenue at risk", ratio(total("revenue_at_risk"), total("revenue")), PERCENT_1)
-FREIGHT_RATIO = measure("freight_ratio", "Freight ratio", average("freight_ratio"), TWO)
-HIGH_FREIGHT = measure("high_freight", "Items with freight at half the price or more", ratio(total("is_high_freight"), ROWS), PERCENT_1)
-ITEMS = measure("items", "Items", ROWS, WHOLE)
+FREIGHT_RATIO = measure("freight_ratio", "Freight ratio", ratio(total("freight_ratio_total"), total("priced_item_count")), TWO)
+HIGH_FREIGHT = measure("high_freight", "Items with freight at half the price or more", ratio(total("high_freight_items"), total("item_count")), PERCENT_1)
+ITEMS = measure("items", "Items", total("item_count"), WHOLE)
 
 # CRM measures. All of them rest on synthetic data.
 AT_RISK_CUSTOMERS = measure("at_risk_customers", "At-risk customers", total("is_at_risk_customer"), WHOLE)
@@ -213,7 +213,7 @@ DASHBOARDS = [
         "cards": [
             tile("Revenue (category page)", "fct_category_orders", REVENUE, "Price plus freight of orders whose status counts as revenue.", width=8, title="Revenue (GMV)"),
             tile("Share of revenue at risk", "fct_category_orders", AT_RISK_SHARE, AT_RISK_ABOUT, width=8),
-            tile("Freight ratio", "fct_order_items", FREIGHT_RATIO, "Average of freight divided by price, item by item. Total freight divided by total price is much lower, because cheap items count as much as expensive ones here.", width=8),
+            tile("Freight ratio", "fct_category_orders", FREIGHT_RATIO, "Average of freight divided by price, item by item. Total freight divided by total price is much lower, because cheap items count as much as expensive ones here.", width=8),
             heading("Which large categories disappoint customers?"),
             bars("Revenue at risk by category", "fct_category_orders", AT_RISK, "category", width=9, height=12, limit=15, color=ORANGE,
                  about=AT_RISK_ABOUT + " The 15 categories with the most."),
@@ -221,10 +221,10 @@ DASHBOARDS = [
                  by=["category"], order=("desc", 0), limit=20, labels={"category": "Category", "revenue": "Revenue", "review_score": "Score", "late_rate": "Late rate", "at_risk_share": "At risk"},
                  about="An order with several categories counts once in each of them."),
             heading("Where is freight heavy compared with the price?"),
-            bars("Freight ratio by state", "fct_order_items", FREIGHT_RATIO, "delivery_state", height=18, ignores=("state",),
+            bars("Freight ratio by state", "fct_category_orders", FREIGHT_RATIO, "delivery_state", height=18, ignores=("state",),
                  about="Average of freight divided by price, item by item. The state filter does not apply."),
-            card("Freight in the 20 categories with the most items", "table", "fct_order_items", [ITEMS, FREIGHT_RATIO, HIGH_FREIGHT], (12, 18),
-                 by=["product_id>dim_product.category"], order=("desc", 0), limit=20,
+            card("Freight in the 20 categories with the most items", "table", "fct_category_orders", [ITEMS, FREIGHT_RATIO, HIGH_FREIGHT], (12, 18),
+                 by=["category"], order=("desc", 0), limit=20,
                  labels={"category": "Category", "high_freight": "Half the price or more"},
                  about="Last column: share of items whose freight is at least half their price."),
             note("The data only holds orders that were placed. It cannot show how many customers left because of the freight price."),

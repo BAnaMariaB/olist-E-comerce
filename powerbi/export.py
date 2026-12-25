@@ -1,7 +1,7 @@
 """Export what the Power BI page needs, because Power BI on Windows cannot reach Postgres on the Mac.
 
 Run with: uv run --with pyarrow python -m powerbi.export
-Writes five Parquet files and check.dax to data/powerbi/ (not stored in git).
+Writes six Parquet files and check.dax to data/powerbi/ (not stored in git).
 Connection settings come from the standard PG* environment variables.
 
 The export only picks columns and changes no value. Parquet rather than CSV: it stores the column
@@ -33,8 +33,9 @@ TABLES = {
         "customer_unique_id": TEXT, "state": TEXT, "rfm_segment": TEXT, "has_purchased": WHOLE, "is_repeat": WHOLE, "revenue": MONEY}),
     "dim_date": ("marts.dim_date", {
         "date_day": DATE, "year": WHOLE, "month": WHOLE, "month_start": DATE, "is_trend_period": WHOLE}),
-    # The marts have no table with one row per state, which the state slicer needs.
-    "dim_state": ("(select distinct state from marts.dim_geography) states", {"state": TEXT}),
+    "dim_state": ("marts.dim_state", {"state": TEXT, "region": TEXT}),
+    # Who may see which region. The role in Power BI reads it; see docs/security.md.
+    "security_user_region": ("marts.security_user_region", {"user_email": TEXT, "region": TEXT}),
 }
 
 # The measures in measures.tmdl that have a reference query in metabase/check.py.

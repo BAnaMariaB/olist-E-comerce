@@ -1,3 +1,5 @@
+{{ config(grants={'+select': ['marts_regional']}) }}
+
 select
     day::date as date_day,
     extract(year from day)::integer as year,

@@ -2,8 +2,8 @@
 
 Written by `make prove`, on throwaway copies of a small made-up dataset. It stops with an error if one test was never seen failing.
 
-- **19 tests on business rules and 15 unit tests:** each one failed at least once below, or gives a warning on oddities put in the dataset on purpose.
-- **264 column tests** (14 accepted_values, 170 not_null, 37 relationships, 43 unique): each one passed on a good copy of its table, then failed after one value was made wrong.
+- **20 tests on business rules and 16 unit tests:** each one failed at least once below, or gives a warning on oddities put in the dataset on purpose.
+- **280 column tests** (16 accepted_values, 180 not_null, 39 relationships, 45 unique): each one passed on a good copy of its table, then failed after one value was made wrong.
 
 ## Mistakes put in on purpose
 
@@ -30,6 +30,8 @@ Written by `make prove`, on throwaway copies of a small made-up dataset. It stop
 | Touches that nobody opened are dropped | `fct_campaign_touches.sql` | `crm_marts_keep_every_raw_row` |  |
 | A mart column is renamed | `fct_orders.sql` | `contract on fct_orders` |  |
 | A mart column changes type | `dim_seller.sql` | `contract on dim_seller` |  |
+| Every item counts as heavy freight | `fct_category_orders.sql` | `freight_adds_up_per_category` |  |
+| A fact table is built without its access rule | `fct_seller_orders.sql` | `every_mart_has_an_access_rule` |  |
 | A touch is marked as converted without a purchase | raw data | `crm_conversions_are_real_purchases` |  |
 | A contact who received campaigns has not accepted marketing | raw data | `crm_touches_need_consent_and_a_first_purchase` |  |
 | A ticket opens before its order | raw data | `crm_tickets_follow_their_order` |  |
@@ -51,6 +53,16 @@ These only show when the data arrives in several batches. Each one was loaded in
 | A review that arrives later does not update its order | `only_changed_orders.sql` | The replayed facts differ from a full rebuild. |
 | An order whose status changes is not processed again | `only_changed_orders.sql` | The replayed facts differ from a full rebuild. |
 | Staging keeps the first version of an order instead of the latest | `stg_orders.sql` | ... orders are not in their final state after the last batch. |
+
+## Mistakes in who can read what
+
+These leave the data right, so no dbt test notices them. `security/check.py` signs in as each role, and stopped:
+
+| Mistake | Where | What the check answered |
+|---|---|---|
+| The access rule of the customers lets every row through | `dim_customer.sql` | ... does not see exactly its own rows of dim_customer |
+| The seller scorecard, which adds up all regions, is opened to the regional teams | `seller_scorecard.sql` | ... can read marts.seller_scorecard |
+| Head office is missing one region | `security_user_region` | ... head_office does not see all of fct_orders |
 
 ## Warnings
 

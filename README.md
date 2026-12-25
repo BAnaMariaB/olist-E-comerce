@@ -78,6 +78,8 @@ If port 5432 or 3000 is already in use, copy `.env.example` to `.env` and change
 | `make crm` | Generates the synthetic CRM data again and loads it |
 | `make model` | Rebuilds and tests the dbt models, without reloading the CSVs |
 | `make check-dashboards` | Compares Metabase, Power BI and reference SQL, and writes `docs/dashboard_check.md` and `docs/kpi_reconciliation.md` |
+| `make check-security` | Signs in as each regional role, checks what it can read, and writes the results in `docs/security.md`. Needs `make dashboards` first |
+| `make performance` | Times the dashboard queries before and after each change, and writes `docs/performance_check.md`. Takes two to three minutes |
 | `make docs` | Opens the dbt documentation, with every table, column and KPI |
 | `make check` | Compares the loaded data with what was expected and writes `docs/download_check.md` |
 | `make test` | Tests the loader and the CRM generator on made-up data, in a separate database |
@@ -118,8 +120,13 @@ Products and sellers belong to an item; delivery, reviews and payments belong to
 | `fct_order_items` | Item: price, freight, product, seller |
 | `fct_seller_orders`, `fct_category_orders` | Order and seller, or order and category, for ratings |
 | `seller_scorecard` | Seller, with what could be recovered |
-| `dim_customer`, `dim_seller`, `dim_product`, `dim_date`, `dim_geography` | Customer, seller, product, day, zip code |
+| `dim_customer`, `dim_seller`, `dim_product`, `dim_date`, `dim_geography`, `dim_state` | Customer, seller, product, day, zip code, state with its region |
+| `security_user_region` | User and region they may see |
 | Synthetic: `fct_campaign_touches`, `fct_support_tickets`, `fct_opportunities`, `campaign_scorecard`, `dim_account`, `dim_campaign` | Touch, ticket, deal, campaign, version of a seller account, campaign |
+
+### Who can see what
+
+Five regional teams each read only the orders delivered in their region, and head office reads everything. PostgreSQL applies the rule with [row-level security](docs/security.md), so it holds in every tool that connects as one of the teams. The teams are made up.
 
 ### When the data changes
 
@@ -141,10 +148,11 @@ The [replay page](docs/monthly_replay.md#when-does-each-row-arrive) explains eac
 
 - **Revenue matches the raw files to the cent:** BRL 15,735,527.03, tested at every build.
 - **The BI tools agree:** [8 KPIs in Metabase, Power BI and reference SQL](docs/kpi_reconciliation.md) that does not read the marts, 24 of 24 values equal.
-- **298 dbt tests:** 294 pass and 4 give a warning, each [explained](docs/data_validation.md#tests).
+- **316 dbt tests:** 312 pass and 4 give a warning, each [explained](docs/data_validation.md#tests).
 - **The numbers hold when data changes:** the same orders [delivered in 26 monthly batches](docs/monthly_replay.md) end in exactly the same rows as one full build. Loading a month twice changes nothing.
-- **Every test can fail:** a script [breaks the project in 33 ways](docs/test_proof.md) and checks that each test reacts. [One mistake in detail](docs/test_failure.md): one deleted `distinct on` would have turned BRL 15.7 million into 39.5 million.
-- **Every pull request is checked** on GitHub: SQL style, the full build on made-up data, two batches against a full rebuild, and the proof above.
+- **Every test can fail:** a script [breaks the project in 38 ways](docs/test_proof.md) and checks that each test reacts. [One mistake in detail](docs/test_failure.md): one deleted `distinct on` would have turned BRL 15.7 million into 39.5 million.
+- **Each regional role reads its own region and nothing else:** [checked by signing in as each one](docs/security.md#results). The regions add up to the total.
+- **Every pull request is checked** on GitHub: SQL style, the full build on made-up data, the access of each role, two batches against a full rebuild, and the proof above.
 - **Two revenue figures, one explanation:** payments show BRL 273,345 more than items, and [99% of the gap](docs/kpi_reconciliation.md#2-items-or-payments-which-revenue-is-right) is canceled or unavailable orders.
 
 ## Known limits
@@ -159,8 +167,8 @@ The [replay page](docs/monthly_replay.md#when-does-each-row-arrive) explains eac
 
 ## What I would change next
 
-1. **Speed up the slowest dashboard queries**, with query plans before and after.
-2. **Limit each regional team to its own region**, with row-level security in PostgreSQL.
+1. **Run the monthly replay from a scheduler** such as Airflow, so that a failed month can be retried on its own.
+2. **Give each regional team its own dashboards**, connected with the team's database role. Today only the connection exists.
 
 ## Documents
 
@@ -174,7 +182,9 @@ The [replay page](docs/monthly_replay.md#when-does-each-row-arrive) explains eac
 | [KPI reconciliation](docs/kpi_reconciliation.md) | The same KPIs in three tools, and why items and payments differ |
 | [Every question and measure](docs/metric_inventory.md) | What each chart calculates, with no business rule in it |
 | [Monthly replay](docs/monthly_replay.md) | How 26 monthly batches are made and checked, and who managed a seller at the time of a sale |
-| [Decision log](docs/decisions/README.md) | 18 choices, each with the alternatives rejected |
+| [Access per region](docs/security.md) | Who can read what, how PostgreSQL enforces it, and the test results |
+| [Performance note](docs/performance.md) | The slowest dashboard queries before and after, and what did not help |
+| [Decision log](docs/decisions/README.md) | 21 choices, each with the alternatives rejected |
 | [Synthetic CRM data](docs/crm_generation_assumptions.md) | Every rule and rate behind the invented data |
 | [Power BI guide](powerbi/README.md) | How to rebuild the executive overview in Power BI Desktop |
 

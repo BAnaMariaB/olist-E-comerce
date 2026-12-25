@@ -1,4 +1,4 @@
-.PHONY: setup up download load crm model build dashboards check-dashboards check test fixture lint prove ci replay replay-check docs psql down reset
+.PHONY: setup up download load crm model build dashboards check-dashboards check-security performance check test fixture lint prove ci replay replay-check docs psql down reset
 
 # Optional settings from .env, with the same defaults as docker-compose.yml.
 -include .env
@@ -7,6 +7,7 @@ export PGPORT     = $(or $(POSTGRES_PORT),5432)
 export PGUSER     = $(or $(POSTGRES_USER),olist)
 export PGPASSWORD = $(or $(POSTGRES_PASSWORD),olist)
 export PGDATABASE = $(or $(POSTGRES_DB),olist)
+export ROLE_PASSWORD = $(or $(TEAM_PASSWORD),olist-local-1)
 export METABASE_URL = http://127.0.0.1:$(or $(METABASE_PORT),3000)
 export METABASE_EMAIL
 export METABASE_PASSWORD
@@ -40,6 +41,12 @@ dashboards: ## Start Metabase and build the five dashboards at http://localhost:
 check-dashboards: ## Compare Metabase, Power BI and reference SQL; writes docs/dashboard_check.md and docs/kpi_reconciliation.md
 	uv run python -m metabase.check
 
+check-security: up ## Connect as each regional role and check what it can read; writes docs/security.md
+	uv run python -m security.check --report
+
+performance: ## Time the dashboard queries before and after each change; writes docs/performance_check.md
+	uv run python -m performance.measure
+
 check: up ## Compare the loaded data with the brief; writes docs/download_check.md
 	uv run python -m ingestion.check_download
 
@@ -63,6 +70,7 @@ ci: up   ## Run the same checks as GitHub, except `make prove`
 	$(MAKE) fixture lint
 	uv run pytest -q
 	cd dbt && uv run dbt build
+	uv run python -m security.check
 	$(MAKE) replay-check
 
 prove: ci ## Break the project on purpose and check that every test can fail; writes docs/test_proof.md

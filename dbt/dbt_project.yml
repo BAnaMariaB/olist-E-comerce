@@ -7,6 +7,8 @@ flags:
   send_anonymous_usage_stats: false
   require_generic_test_arguments_property: true
 
+on-run-start: "{{ prepare_security() }}"
+
 models:
   olist:
     staging:
@@ -18,6 +20,9 @@ models:
     marts:
       +schema: marts
       +materialized: table
+      # Only head office may read a mart, unless the model also opens it to the regional teams.
+      +grants:
+        select: [marts_all]
       # The columns and types in the YAML files are a contract: a build that changes them fails.
       +contract:
         enforced: true

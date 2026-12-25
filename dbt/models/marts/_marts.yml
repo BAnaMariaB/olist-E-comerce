@@ -37,7 +37,10 @@ models:
       - name: delivery_state
         data_type: text
         description: State of the delivery address, taken from the order's own customer row.
-        data_tests: [not_null]
+        data_tests:
+          - not_null
+          - relationships:
+              arguments: {to: ref('dim_state'), field: state}
       - name: order_status
         data_type: text
         description: Status at the time of the export.
@@ -352,6 +355,21 @@ models:
       - name: is_low_review
         data_type: integer
         description: Copied from the order. 1 when the score is 1 or 2.
+      - name: item_count
+        data_type: bigint
+        description: Items of the category in the order, whatever the status.
+        data_tests: [not_null]
+      - name: priced_item_count
+        data_type: bigint
+        description: The items with a price above zero. Only these have a freight ratio.
+        data_tests: [not_null]
+      - name: freight_ratio_total
+        data_type: numeric(18, 8)
+        description: "Freight divided by price, added up over these items. KPI: Freight ratio = sum of this column / sum of `priced_item_count`."
+      - name: high_freight_items
+        data_type: bigint
+        description: Items whose freight is at least half their price.
+        data_tests: [not_null]
 
 
   - name: seller_scorecard
@@ -636,6 +654,21 @@ models:
         description: 1 from January 2017 to August 2018, the months with enough orders to compare.
 
 
+  - name: dim_state
+    description: One row per federative unit of Brazil, with its official region.
+    columns:
+      - name: state
+        data_type: text
+        description: Primary key. Two-letter code.
+        data_tests: [unique, not_null]
+      - name: state_name
+        data_type: text
+        description: Name in Portuguese.
+      - name: region
+        data_type: text
+        description: "One of the five official regions: North, Northeast, Central-West, Southeast or South."
+        data_tests: [not_null]
+
   - name: dim_geography
     description: One row per zip code prefix.
     columns:
@@ -649,6 +682,10 @@ models:
       - name: state
         data_type: text
         description: Two-letter code of the federative unit.
+        data_tests: [not_null]
+      - name: region
+        data_type: text
+        description: One of Brazil's five official regions. Taken from `dim_state`.
         data_tests: [not_null]
       - name: latitude
         data_type: double precision
@@ -865,3 +902,26 @@ unit_tests:
         - {seller_order_key: shared-in_time, revenue: "15.00", revenue_at_risk: "15.00", is_late: 1, review_score: 2, has_handover_dates: 1, is_handover_late: 0, handover_outcome: handed over in time}
         - {seller_order_key: shared-too_late, revenue: "30.00", revenue_at_risk: "30.00", is_late: 1, review_score: 2, has_handover_dates: 1, is_handover_late: 1, handover_outcome: handed over late}
         - {seller_order_key: waiting-in_time, revenue: "7.00", revenue_at_risk: "0.00", is_late: 0, review_score: null, has_handover_dates: 0, is_handover_late: 0, handover_outcome: unknown}
+
+  - name: freight_adds_up_per_category
+    description: The items of one category are added up, so an average per item can be calculated later. A free item has no ratio.
+    model: fct_category_orders
+    given:
+      - input: ref('fct_orders')
+        rows:
+          - {order_id: mixed, is_at_risk: 0}
+      - input: ref('dim_product')
+        rows:
+          - {product_id: p1, category: toys}
+          - {product_id: p2, category: toys}
+          - {product_id: p3, category: garden}
+      - input: ref('fct_order_items')
+        rows:
+          - {order_id: mixed, product_id: p1, freight_ratio: 0.6, is_high_freight: 1}
+          - {order_id: mixed, product_id: p2, freight_ratio: 0.5, is_high_freight: 1}
+          - {order_id: mixed, product_id: p2, freight_ratio: 0.1, is_high_freight: 0}
+          - {order_id: mixed, product_id: p3, freight_ratio: null, is_high_freight: 1}
+    expect:
+      rows:
+        - {category_order_key: mixed-toys, item_count: 3, priced_item_count: 3, freight_ratio_total: "1.20000000", high_freight_items: 2}
+        - {category_order_key: mixed-garden, item_count: 1, priced_item_count: 0, freight_ratio_total: null, high_freight_items: 1}

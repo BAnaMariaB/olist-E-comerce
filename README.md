@@ -18,7 +18,7 @@ The [findings](docs/findings.md) answer ten business questions, each with a numb
 
 ![Executive overview dashboard in Metabase](docs/screenshots/executive_overview.png)
 
-**Status:** the warehouse, the five Metabase dashboards, the findings, the slides and the SQL showcase are done. The same overview is being rebuilt in Power BI: its [numbers are checked](docs/powerbi_check.md), the page itself is not finished.
+**Status:** the warehouse, the five Metabase dashboards, the findings, the slides, the SQL showcase and the [Power BI version](#dashboards) of the executive overview are done. Still open: the Power BI file does not limit each team to its region yet, as the database does.
 
 **Real and synthetic data:** orders, sellers, customers and reviews are real. Campaigns, support tickets and seller deals are [invented](docs/crm_generation_assumptions.md) to show the method. Every chart that uses them says so, and none of the results above do.
 
@@ -108,7 +108,15 @@ To run a tool directly, put `uv run` in front of it, for example `cd dbt && uv r
 |---|---|
 | ![Delivery performance dashboard](docs/screenshots/delivery_performance.png) | ![Seller scorecard dashboard](docs/screenshots/seller_scorecard.png) |
 
-The dashboards are code, in `metabase/dashboards.py`. Running `make dashboards` again overwrites changes made to them in Metabase, so copy one to experiment.
+### The same overview in Power BI
+
+![Executive overview page in Power BI Desktop](docs/screenshots/powerbi_executive_overview.png)
+
+It has the same eight KPIs and filters as the Metabase page, and [the numbers match](docs/powerbi_check.md). The screenshot uses French number formats, and the two charts at the bottom scroll to show all seven customer segments. The `.pbix` file is not in the repository, because it holds a copy of the data. The [guide](powerbi/README.md) explains how to rebuild it.
+
+### Changing the Metabase dashboards
+
+The Metabase dashboards are code, in `metabase/dashboards.py`. Running `make dashboards` again overwrites changes made to them in Metabase, so copy one to experiment.
 
 ## Data model
 

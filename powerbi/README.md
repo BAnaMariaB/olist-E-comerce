@@ -4,7 +4,7 @@ How to rebuild the first Metabase page in Power BI Desktop on Windows. It takes 
 
 ![The page to build](target_layout.png)
 
-This picture is a drawing made from the exported files, not a Power BI screenshot. Your fonts and spacing will differ slightly. The numbers must not.
+This picture is a drawing made from the exported files, not a Power BI screenshot. Your fonts and spacing will differ slightly. The numbers must not. Here is [a finished page in Power BI Desktop](../docs/screenshots/powerbi_executive_overview.png).
 
 | File | What it is for |
 |---|---|

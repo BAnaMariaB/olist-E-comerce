@@ -36,3 +36,5 @@ Two values count as the same when they differ by less than 0.000001. The table r
 The repeat-purchase rate for 2018 equals the one without a filter on purpose: it describes a customer's whole history, so the date filter does not reach it.
 
 [dashboard_check.md](dashboard_check.md) does the same for Metabase.
+
+The finished page, seen on 2026-12-28 without a filter, shows the same eight values, rounded: [screenshot](screenshots/powerbi_executive_overview.png).
